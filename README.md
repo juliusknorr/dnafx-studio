@@ -13,7 +13,7 @@ Not affiliated with or endorsed by the pedal's manufacturer or vendor. Use at yo
 | Show preset blocks with named parameters | works |
 | Switch active preset | works |
 | Desktop app: preset search, signal chain, effect picker, parameter editor, offline backups | works |
-| Live block edits from the app, pedal knob changes shown in the app | implemented, testing |
+| Live block edits (verified on a Core), pedal knob changes shown in the app | works / testing |
 | Save to user presets (P151-P200, factory slots refused) | implemented, testing |
 | Custom IR upload | not yet |
 | Tuner, looper | not possible over USB |

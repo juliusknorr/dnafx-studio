@@ -1,6 +1,7 @@
 use anyhow::{Context, Result, bail};
 use dnafx::frame::{Decoded, Message};
 use dnafx::preset::Preset;
+use dnafx::protocol::{self, Event};
 use dnafx::usb::Pedal;
 use std::path::Path;
 use std::time::Duration;
@@ -13,6 +14,9 @@ const USAGE: &str = "usage: dnafx <command>
   backup <file.json>       save all raw preset records and user slot names
   export <dir>             save every preset as an official editor .phb file
   slots                    list user amp/cab slots (custom IRs)
+  live-test                change and restore AMP GAIN live (nothing saved)
+  copy <from> <to>         store preset <from> in user slot <to> (151-200), verified
+  restore <backup> <slot>  write one slot back from a backup file, verified
   raw <cmd> [args]         send a raw request (hex) and print the replies
   listen                   print everything the pedal sends";
 
@@ -76,6 +80,58 @@ fn show(p: &Preset) {
             params.join(", ")
         );
     }
+}
+
+fn events(pedal: &mut Pedal, msg: &Message) -> Result<Vec<Event>> {
+    Ok(pedal
+        .request(msg, Duration::from_millis(400))?
+        .into_iter()
+        .map(|d| {
+            let (Decoded::Message(m) | Decoded::BadCrc(m)) = d;
+            Event::parse(m)
+        })
+        .collect())
+}
+
+fn current(pedal: &mut Pedal) -> Result<Preset> {
+    events(pedal, &protocol::get_current())?
+        .into_iter()
+        .find_map(|e| {
+            if let Event::Current(p) = e {
+                Some(p)
+            } else {
+                None
+            }
+        })
+        .context("pedal sent no current preset")
+}
+
+fn read_slot(pedal: &mut Pedal, slot: u8) -> Result<Preset> {
+    events(pedal, &protocol::get_preset(slot))?
+        .into_iter()
+        .find_map(|e| {
+            if let Event::Preset(p) = e {
+                Some(p)
+            } else {
+                None
+            }
+        })
+        .with_context(|| format!("pedal sent no record for P{slot:03}"))
+}
+
+/// Writes a preset and checks it by reading the slot back.
+fn write_verified(pedal: &mut Pedal, preset: &Preset) -> Result<()> {
+    let msg = protocol::write_preset(preset)?;
+    let ok = events(pedal, &msg)?.contains(&Event::WriteOk);
+    let back = read_slot(pedal, preset.slot)?;
+    if back.to_bytes() != preset.to_bytes() {
+        bail!("P{:03} read back differs (write ack: {ok})", preset.slot);
+    }
+    println!(
+        "P{:03} written and verified ({}), write ack: {ok}",
+        preset.slot, preset.name
+    );
+    Ok(())
 }
 
 fn main() -> Result<()> {
@@ -158,6 +214,61 @@ fn main() -> Result<()> {
                 std::fs::write(&path, serde_json::to_string_pretty(&p.to_phb())?)?;
             }
             println!("exported to {}", dir.display());
+        }
+        // Live edit round trip on the working memory, nothing saved.
+        Some("live-test") => {
+            let mut pedal = Pedal::open()?;
+            pedal.identify()?;
+            let before = current(&mut pedal)?;
+            let amp = &before.blocks[2];
+            let mut edited = amp.clone();
+            edited.params[0] = if amp.params[0] >= 50 {
+                amp.params[0] - 10
+            } else {
+                amp.params[0] + 10
+            };
+            pedal.send(&protocol::set_block(2, &edited))?;
+            std::thread::sleep(Duration::from_millis(100));
+            let during = current(&mut pedal)?;
+            pedal.send(&protocol::set_block(2, amp))?;
+            std::thread::sleep(Duration::from_millis(100));
+            let after = current(&mut pedal)?;
+            println!(
+                "P{:03} AMP GAIN: before {}, sent {}, pedal now {}, restored {}",
+                before.slot,
+                amp.params[0],
+                edited.params[0],
+                during.blocks[2].params[0],
+                after.blocks[2].params[0]
+            );
+            if during.blocks[2] != edited || after.blocks != before.blocks {
+                bail!("live edit not applied as expected");
+            }
+            println!("live edit works");
+        }
+        // copy <from> <to>: store preset <from> into user slot <to>
+        Some("copy") => {
+            let from = slot_arg(&args)?;
+            let to = slot_arg(&args[1..])?;
+            let mut pedal = Pedal::open()?;
+            pedal.identify()?;
+            let mut p = read_slot(&mut pedal, from)?;
+            p.slot = to;
+            write_verified(&mut pedal, &p)?;
+        }
+        // restore <backup.json> <slot>
+        Some("restore") => {
+            let file = args.get(1).context("backup file missing")?;
+            let slot = slot_arg(&args[1..])?;
+            let doc = serde_json::from_str(&std::fs::read_to_string(file)?)?;
+            let presets = dnafx::backup::presets(&doc).map_err(anyhow::Error::msg)?;
+            let p = presets
+                .into_iter()
+                .find(|p| p.slot == slot)
+                .context("slot not in backup")?;
+            let mut pedal = Pedal::open()?;
+            pedal.identify()?;
+            write_verified(&mut pedal, &p)?;
         }
         Some("raw") => {
             let cmd = parse_hex(args.get(1).context("cmd missing")?)?[0];

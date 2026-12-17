@@ -51,6 +51,10 @@ pub fn set_block(index: usize, block: &Block) -> Message {
     )
 }
 
+pub fn get_preset(slot: u8) -> Message {
+    Message::new(cmd::GET_PRESET, [slot])
+}
+
 pub fn get_current() -> Message {
     Message::new(cmd::GET_CURRENT, [0])
 }
@@ -111,8 +115,10 @@ pub enum Event {
 
 fn block_from_words(index: usize, data: &[u8]) -> Option<Block> {
     let w: Vec<u16> = data
-        .chunks_exact(2)
-        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| u16::from_le_bytes(*c))
         .collect();
     let slots = catalog().blocks.get(index)?.slots;
     (w.len() >= 2 + slots).then(|| Block {

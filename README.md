@@ -12,7 +12,7 @@ Not affiliated with or endorsed by the pedal's manufacturer or vendor. Use at yo
 | Backup (raw) and export (official `.phb`) | works |
 | Show preset blocks with named parameters | works |
 | Switch active preset | works |
-| Desktop app: preset search, signal chain, effect picker, rotary knobs, rename, Save to any user slot, .phb import/export, offline backups | works |
+| Desktop app: preset search, signal chain, effect picker, rotary knobs, rename, Save to any user slot, .phb import/export, offline backups, USB audio monitor with level meter | works |
 | Live block edits (verified on a Core), pedal knob changes shown in the app | works / testing |
 | Save to user presets (P151-P200, factory slots refused) | implemented, testing |
 | Custom IR upload | not yet |
@@ -63,6 +63,8 @@ What this project adds: a native desktop app (Rust, GPUI), a typed protocol libr
 cargo run -p dnafx-studio                      # connects to the pedal
 cargo run -p dnafx-studio -- backup.json       # offline, from a `dnafx backup` file
 ```
+
+Monitor: connect the pedal's OTG USB port too (it shows up as a USB audio device, 44.1 kHz stereo) and turn on Monitor at the bottom of the window. The pedal's processed sound plays on the Mac's current output, with a gain control and an L/R peak meter of the pedal's level. Set the OTG level on the pedal above 0, or the stream is silent. Bluetooth outputs add noticeable latency; macOS may ask for microphone access the first time.
 
 ## Capturing the official editor's traffic
 

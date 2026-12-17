@@ -47,11 +47,10 @@ pub fn face(fraction: f32, color: Hsla, track: Hsla, cap: Hsla) -> impl IntoElem
             if let Some(p) = arc(center, ring, START, START + SWEEP, 4.) {
                 window.paint_path(p, track);
             }
-            if fraction > 0. {
-                if let Some(p) = arc(center, ring, START, START + SWEEP * fraction, 4.) {
+            if fraction > 0.
+                && let Some(p) = arc(center, ring, START, START + SWEEP * fraction, 4.) {
                     window.paint_path(p, color);
                 }
-            }
             window.paint_quad(
                 fill(
                     Bounds::centered_at(center, size(px(2. * (r - 11.)), px(2. * (r - 11.)))),

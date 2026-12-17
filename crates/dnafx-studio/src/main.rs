@@ -1,4 +1,5 @@
 mod knob;
+mod monitor;
 
 use dnafx::catalog::{ParamDef, catalog};
 use dnafx::preset::{Block, Preset};
@@ -130,6 +131,11 @@ struct Studio {
     knob_drag: Option<(usize, Pixels, i32)>,
     _subs: Vec<Subscription>,
     _effect_sub: Option<Subscription>,
+    monitor: Option<monitor::Monitor>,
+    _meter_task: Option<Task<()>>,
+    monitor_gain: f32,
+    /// Displayed peak per channel in dBFS, with decay.
+    meter: [f32; 2],
 }
 
 impl Studio {
@@ -186,12 +192,139 @@ impl Studio {
             knob_drag: None,
             _subs: subs,
             _effect_sub: None,
+            monitor: None,
+            _meter_task: None,
+            monitor_gain: 0.,
+            meter: [-60.; 2],
         };
         match backup {
             Some(path) => this.load_backup(&path),
             None => this.connect(cx),
         }
         this
+    }
+
+    // ---- monitor ----
+
+    fn toggle_monitor(&mut self, cx: &mut Context<Self>) {
+        if self.monitor.take().is_some() {
+            self._meter_task = None;
+            self.meter = [-60.; 2];
+            cx.notify();
+            return;
+        }
+        match monitor::Monitor::start(self.monitor_gain) {
+            Ok(m) => self.monitor = Some(m),
+            Err(e) => {
+                self.status = e.into();
+                cx.notify();
+                return;
+            }
+        }
+        self._meter_task = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(33))
+                    .await;
+                let running = this.update(cx, |this, cx| {
+                    let Some(m) = &this.monitor else { return false };
+                    for (shown, peak) in this.meter.iter_mut().zip(m.shared.take_peaks()) {
+                        *shown = monitor::to_db(peak).max(*shown - 1.5);
+                    }
+                    cx.notify();
+                    true
+                });
+                if !matches!(running, Ok(true)) {
+                    break;
+                }
+            }
+        }));
+        cx.notify();
+    }
+
+    fn nudge_gain(&mut self, db: f32, cx: &mut Context<Self>) {
+        self.monitor_gain = (self.monitor_gain + db).clamp(-12., 30.);
+        if let Some(m) = &self.monitor {
+            m.shared.set_gain_db(self.monitor_gain);
+        }
+        cx.notify();
+    }
+
+    fn render_monitor(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let meter_bar = |label: &'static str, db: f32| {
+            let color = if db < -12. {
+                rgb(0x4ade80)
+            } else if db < -3. {
+                rgb(0xfbbf24)
+            } else {
+                rgb(0xef4444)
+            };
+            h_flex()
+                .gap_2()
+                .child(div().w_3().text_xs().child(label))
+                .child(
+                    div()
+                        .w(px(220.))
+                        .h(px(6.))
+                        .rounded_full()
+                        .bg(rgb(0x1f2937))
+                        .child(
+                            div()
+                                .h_full()
+                                .rounded_full()
+                                .bg(color)
+                                .w(relative(((db + 60.) / 60.).clamp(0., 1.))),
+                        ),
+                )
+        };
+        let output = match &self.monitor {
+            Some(m) if m.bluetooth => format!("→ {} (Bluetooth adds latency)", m.output_name),
+            Some(m) => format!("→ {}", m.output_name),
+            None => "Hear the pedal's USB audio on this Mac".into(),
+        };
+        h_flex()
+            .gap_4()
+            .items_center()
+            .text_sm()
+            .child(
+                Switch::new("monitor")
+                    .checked(self.monitor.is_some())
+                    .label("Monitor")
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_monitor(cx))),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(output),
+            )
+            .child(div().flex_1())
+            .child(
+                Button::new("gain-down")
+                    .label("−")
+                    .ghost()
+                    .on_click(cx.listener(|this, _, _, cx| this.nudge_gain(-3., cx))),
+            )
+            .child(
+                div()
+                    .w(px(64.))
+                    .text_center()
+                    .text_xs()
+                    .child(format!("{:+.0} dB", self.monitor_gain)),
+            )
+            .child(
+                Button::new("gain-up")
+                    .label("+")
+                    .ghost()
+                    .on_click(cx.listener(|this, _, _, cx| this.nudge_gain(3., cx))),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(meter_bar("L", self.meter[0]))
+                    .child(meter_bar("R", self.meter[1])),
+            )
     }
 
     // ---- pedal connection ----
@@ -1038,6 +1171,7 @@ impl Render for Studio {
                 .child(self.render_chain(&preset, cx))
                 .child(self.render_editor(&preset, cx))
                 .child(div().flex_1())
+                .child(self.render_monitor(cx))
                 .child(
                     h_flex()
                         .gap_2()

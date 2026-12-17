@@ -1,0 +1,16 @@
+[package]
+name = "dnafx"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Protocol and preset codec for the DNAfx GiT guitar multi-effects pedal family"
+
+[features]
+default = ["usb"]
+usb = ["dep:hidapi"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+hidapi = { workspace = true, optional = true }

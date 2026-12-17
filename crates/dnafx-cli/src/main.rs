@@ -1,0 +1,168 @@
+use anyhow::{Context, Result, bail};
+use dnafx::frame::{Decoded, Message};
+use dnafx::preset::Preset;
+use dnafx::usb::Pedal;
+use std::path::Path;
+use std::time::Duration;
+
+const USAGE: &str = "usage: dnafx <command>
+  list                     list presets on the pedal
+  show <slot>              show one preset's blocks and parameters
+  select <slot>            switch the active preset
+  backup <file.json>       save all raw preset records and user slot names
+  export <dir>             save every preset as an official editor .phb file
+  slots                    list user amp/cab slots (custom IRs)
+  raw <cmd> [args]         send a raw request (hex) and print the replies
+  listen                   print everything the pedal sends";
+
+fn hex(b: &[u8]) -> String {
+    b.iter()
+        .map(|x| format!("{x:02x}"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn parse_hex(s: &str) -> Result<Vec<u8>> {
+    let s: String = s.chars().filter(|c| !c.is_whitespace()).collect();
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).context("bad hex"))
+        .collect()
+}
+
+fn print_raw(msgs: &[Decoded]) {
+    for m in msgs {
+        let (tag, m) = match m {
+            Decoded::Message(m) => ("", m),
+            Decoded::BadCrc(m) => (" (bad crc)", m),
+        };
+        println!(
+            "<- cmd {:#04x} len {}{tag}: {}",
+            m.cmd,
+            m.args.len(),
+            hex(&m.args)
+        );
+    }
+}
+
+fn slot_arg(args: &[String]) -> Result<u8> {
+    let n: u8 = args
+        .get(1)
+        .context("slot missing")?
+        .parse()
+        .context("slot must be 1-200")?;
+    if !(1..=200).contains(&n) {
+        bail!("slot must be 1-200");
+    }
+    Ok(n)
+}
+
+fn show(p: &Preset) {
+    println!("{:03} {}", p.slot, p.name);
+    for (i, b) in p.blocks.iter().enumerate() {
+        let (def, effect) = b.def(i);
+        let Some(effect) = effect else { continue };
+        let params: Vec<String> = effect
+            .params
+            .iter()
+            .map(|d| format!("{} {}", d.name, d.format(b.params[d.slot])))
+            .collect();
+        println!(
+            "  {:3} {:8} {:16} {}",
+            if b.on { "on" } else { "off" },
+            def.name,
+            effect.name,
+            params.join(", ")
+        );
+    }
+}
+
+fn main() -> Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
+        Some("list") => {
+            let mut pedal = Pedal::open()?;
+            for p in pedal.read_presets()?.presets {
+                let amp = p.blocks[2].def(2).1.map_or("?", |e| e.name.as_str());
+                println!("{:03} {:14}  {amp}", p.slot, p.name);
+            }
+        }
+        Some("show") => {
+            let slot = slot_arg(&args)?;
+            let mut pedal = Pedal::open()?;
+            let snap = pedal.read_presets()?;
+            show(
+                snap.presets
+                    .iter()
+                    .find(|p| p.slot == slot)
+                    .context("preset not found")?,
+            );
+        }
+        Some("select") => Pedal::open()?.select_preset(slot_arg(&args)?)?,
+        Some("slots") => {
+            for (i, name) in Pedal::open()?.read_user_slots()?.iter().enumerate() {
+                println!("{:2} {name}", i + 1);
+            }
+        }
+        Some("backup") => {
+            let file = args.get(1).context("file missing")?;
+            let mut pedal = Pedal::open()?;
+            let snap = pedal.read_presets()?;
+            if snap.presets.len() != dnafx::preset::PRESET_COUNT {
+                bail!(
+                    "only got {} of 200 presets, not writing a partial backup",
+                    snap.presets.len()
+                );
+            }
+            let user_slots = pedal.read_user_slots()?;
+            let raw: Vec<_> = snap
+                .raw
+                .iter()
+                .map(|m| serde_json::json!({ "cmd": m.cmd, "args": hex(&m.args) }))
+                .collect();
+            let doc = serde_json::json!({ "format": "dnafx-backup-1", "product": pedal.product, "user_slots": user_slots, "replies": raw });
+            std::fs::write(file, serde_json::to_string_pretty(&doc)?)?;
+            println!("saved {} presets to {file}", snap.presets.len());
+        }
+        Some("export") => {
+            let dir = Path::new(args.get(1).context("dir missing")?);
+            std::fs::create_dir_all(dir)?;
+            for p in Pedal::open()?.read_presets()?.presets {
+                let safe: String = p
+                    .name
+                    .chars()
+                    .map(|c| {
+                        if c.is_ascii_alphanumeric() || c == ' ' || c == '-' {
+                            c
+                        } else {
+                            '_'
+                        }
+                    })
+                    .collect();
+                let path = dir.join(format!("{:03} {}.phb", p.slot, safe.trim()));
+                std::fs::write(&path, serde_json::to_string_pretty(&p.to_phb())?)?;
+            }
+            println!("exported to {}", dir.display());
+        }
+        Some("raw") => {
+            let cmd = parse_hex(args.get(1).context("cmd missing")?)?[0];
+            let rest = parse_hex(args.get(2).map(String::as_str).unwrap_or(""))?;
+            let mut pedal = Pedal::open()?;
+            let msg = Message::new(cmd, rest);
+            println!("-> {}", hex(&msg.encode()));
+            pedal.send(&msg)?;
+            print_raw(&pedal.collect(Duration::from_millis(400), |r| {
+                eprintln!("   raw {}", hex(r))
+            })?);
+        }
+        Some("listen") => {
+            let mut pedal = Pedal::open()?;
+            println!("{}: listening, Ctrl-C to stop", pedal.product);
+            loop {
+                print_raw(&pedal.collect(Duration::from_millis(200), |_| {})?);
+            }
+        }
+        _ => bail!(USAGE),
+    }
+    Ok(())
+}

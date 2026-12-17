@@ -1,0 +1,6581 @@
+{
+ "blocks": [
+  {
+   "name": "FX/COMP",
+   "slots": 4,
+   "effects": [
+    {
+     "id": 0,
+     "name": "CRY WAH",
+     "params": [
+      {
+       "name": "Q",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "POSITION",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PEAK",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "LEVEL",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 1,
+     "name": "535 WAH",
+     "params": [
+      {
+       "name": "Q",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "POSITION",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PEAK",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "LEVEL",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "AUTO WAH",
+     "params": [
+      {
+       "name": "RATE",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "RANGE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PEAK",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "LEVEL",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "TALK WAH AH",
+     "params": [
+      {
+       "name": "RATE",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "RANGE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PEAK",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "LEVEL",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "TALK WAH OH",
+     "params": [
+      {
+       "name": "RATE",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "RANGE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PEAK",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "LEVEL",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "name": "TOUCH WAH",
+     "params": [
+      {
+       "name": "ATTACK",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "SENS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PEAK",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "LEVEL",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "name": "YELLOW COMP",
+     "params": [
+      {
+       "name": "ATTACK",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "THRES",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "RATIO",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "LEVEL",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 7,
+     "name": "BLUE COMP",
+     "params": [
+      {
+       "name": "ATTACK",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "THRES",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "RATIO",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "LEVEL",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "DS/OD",
+   "slots": 3,
+   "effects": [
+    {
+     "id": 0,
+     "name": "TUBE DR",
+     "params": [
+      {
+       "name": "VOLUME",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "GAIN",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 1,
+     "name": "808",
+     "params": [
+      {
+       "name": "VOLUME",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "GAIN",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "PURE BOOST",
+     "params": [
+      {
+       "name": "VOLUME",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "GAIN",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "FLEX BOOST",
+     "params": [
+      {
+       "name": "VOLUME",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "GAIN",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "DDRIVE",
+     "params": [
+      {
+       "name": "VOLUME",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "GAIN",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "name": "BLACK RAT",
+     "params": [
+      {
+       "name": "VOLUME",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "GAIN",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "name": "GREY FAZE",
+     "params": [
+      {
+       "name": "VOLUME",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "GAIN",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 7,
+     "name": "MUFFY",
+     "params": [
+      {
+       "name": "VOLUME",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "GAIN",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "MTL ZONE",
+     "params": [
+      {
+       "name": "VOLUME",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "GAIN",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 9,
+     "name": "MTL MASTER",
+     "params": [
+      {
+       "name": "VOLUME",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "GAIN",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 10,
+     "name": "OBSESSIVE DIST",
+     "params": [
+      {
+       "name": "VOLUME",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "GAIN",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 11,
+     "name": "JIMMY OD",
+     "params": [
+      {
+       "name": "VOLUME",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "GAIN",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 12,
+     "name": "FULL DRV",
+     "params": [
+      {
+       "name": "VOLUME",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "GAIN",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 13,
+     "name": "SHRED",
+     "params": [
+      {
+       "name": "VOLUME",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "GAIN",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 14,
+     "name": "BEEBEE PRE",
+     "params": [
+      {
+       "name": "VOLUME",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "GAIN",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 15,
+     "name": "BEEBEE +",
+     "params": [
+      {
+       "name": "VOLUME",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "GAIN",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 16,
+     "name": "RIET",
+     "params": [
+      {
+       "name": "VOLUME",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "GAIN",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 17,
+     "name": "TIGHT DS",
+     "params": [
+      {
+       "name": "VOLUME",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "GAIN",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 18,
+     "name": "FULL DS",
+     "params": [
+      {
+       "name": "VOLUME",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "GAIN",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 19,
+     "name": "GOLD CLON",
+     "params": [
+      {
+       "name": "VOLUME",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "GAIN",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "AMP",
+   "slots": 6,
+   "effects": [
+    {
+     "id": 0,
+     "name": "65 US DX",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 1,
+     "name": "65 US TW",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "59 US BASS",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "US SONIC",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "US BLUES CL",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "name": "US BLUES OD",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "name": "J800",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 7,
+     "name": "J900",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "PLX100",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 9,
+     "name": "E650 CL",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 10,
+     "name": "E650 DS",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 11,
+     "name": "POWER BELL CL",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 12,
+     "name": "POWER BELL DS",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 13,
+     "name": "BLACKNIGHT CL",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 14,
+     "name": "BLACKNIGHT DS",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 15,
+     "name": "MARKIII CL",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 16,
+     "name": "MARKIII DS",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 17,
+     "name": "MARKV CL",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 18,
+     "name": "MARKV DS",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 19,
+     "name": "TRI REC CL",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 20,
+     "name": "TRI REC DS",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 21,
+     "name": "ROCK VRB CL",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 22,
+     "name": "ROCK VRB DS",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 23,
+     "name": "CITRUS 30",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 24,
+     "name": "CITRUS 50",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 25,
+     "name": "SLOW 100 CR",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 26,
+     "name": "SLOW 100 DS",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 27,
+     "name": "DR.ZEE 18 JR",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 28,
+     "name": "DR.ZEE RECK",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 29,
+     "name": "JET 100H CL",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 30,
+     "name": "JET 100H OD",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 31,
+     "name": "JAZZ 120",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 32,
+     "name": "UK30 CL",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 33,
+     "name": "UK30 OD",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 34,
+     "name": "HWT 103",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 35,
+     "name": "PV 5050 CL",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 36,
+     "name": "PV 5050 DS",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 37,
+     "name": "REGAL TONE CL",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 38,
+     "name": "REGAL TONE OD1",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 39,
+     "name": "REGAL TONE OD2",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 40,
+     "name": "CAROL CL",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 41,
+     "name": "CAROL OD",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 42,
+     "name": "CARDEFF",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 43,
+     "name": "EV 5050 CL",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 44,
+     "name": "EV 5050 DS",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 45,
+     "name": "HT CLUB CL",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 46,
+     "name": "HT CLUB DS",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 47,
+     "name": "HUGEN CL",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 48,
+     "name": "HUGEN OD",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 49,
+     "name": "HUGEN DS",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 50,
+     "name": "KOCHE OD",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 51,
+     "name": "KOCHE DS",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 52,
+     "name": "ACOUSTIC 1",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 53,
+     "name": "ACOUSTIC 2",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 54,
+     "name": "ACOUSTIC 3",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 55,
+     "name": "EMPTY",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 56,
+     "name": "EMPTY",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 57,
+     "name": "EMPTY",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 58,
+     "name": "EMPTY",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 59,
+     "name": "EMPTY",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 60,
+     "name": "EMPTY",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 61,
+     "name": "EMPTY",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 62,
+     "name": "EMPTY",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 63,
+     "name": "EMPTY",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 64,
+     "name": "EMPTY",
+     "params": [
+      {
+       "name": "GAIN",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BASS",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MID",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TREBLE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "PRES",
+       "slot": 4,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MST",
+       "slot": 5,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "CAB",
+   "slots": 5,
+   "effects": [
+    {
+     "id": 0,
+     "name": "US DLX 112",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 1,
+     "name": "US TWN 212",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "US BASS 410",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "SONIC 112",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "BLUES 112",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "name": "1960 412",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "name": "EAGLE P412",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 7,
+     "name": "EAGLE S412",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "MARK 112",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 9,
+     "name": "REC 412",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 10,
+     "name": "CITRUS 412",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 11,
+     "name": "CITRUS 212",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 12,
+     "name": "SLOW 412",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 13,
+     "name": "DR.ZEE 112",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 14,
+     "name": "DR.ZEE 212",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 15,
+     "name": "JAZZ 212",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 16,
+     "name": "UK 212",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 17,
+     "name": "HWT 412",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 18,
+     "name": "PV 5050 412",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 19,
+     "name": "REGAL TONE 110",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 20,
+     "name": "TWO STONES 212",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 21,
+     "name": "CARDEFF 112",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 22,
+     "name": "EV 5050 412",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 23,
+     "name": "HT 412",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 24,
+     "name": "GAS STATION 412",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 25,
+     "name": "ACOUSTIC112",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 26,
+     "name": "EMPTY",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 27,
+     "name": "EMPTY",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 28,
+     "name": "EMPTY",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 29,
+     "name": "EMPTY",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 30,
+     "name": "EMPTY",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 31,
+     "name": "EMPTY",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 32,
+     "name": "EMPTY",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 33,
+     "name": "EMPTY",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 34,
+     "name": "EMPTY",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 35,
+     "name": "EMPTY",
+     "params": [
+      {
+       "name": "TUBE",
+       "slot": 0,
+       "options": [
+        "OFF",
+        "EL34",
+        "EL84",
+        "6L6",
+        "6V6"
+       ],
+       "min": 0,
+       "max": 4
+      },
+      {
+       "name": "MIC",
+       "slot": 1,
+       "options": [
+        "SM57",
+        "U47",
+        "U87",
+        "NT1",
+        "MD421",
+        "MD441",
+        "MXL2001",
+        "MXL2003",
+        "C3000",
+        "C4000B"
+       ],
+       "min": 0,
+       "max": 9
+      },
+      {
+       "name": "CENTER",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DISTANCE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "NS GATE",
+   "slots": 3,
+   "effects": [
+    {
+     "id": 0,
+     "name": "NOISE KILLER",
+     "params": [
+      {
+       "name": "THRES",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 1,
+     "name": "INTEL REDUCER",
+     "params": [
+      {
+       "name": "SENS",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "NOISE GATE",
+     "params": [
+      {
+       "name": "ATTACK",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "RELEASE",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "THRES",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "EQ",
+   "slots": 9,
+   "effects": [
+    {
+     "id": 0,
+     "name": "GUITAR EQ",
+     "params": [
+      {
+       "name": "100Hz",
+       "slot": 0,
+       "min": -16,
+       "max": 16
+      },
+      {
+       "name": "250Hz",
+       "slot": 1,
+       "min": -16,
+       "max": 16
+      },
+      {
+       "name": "630Hz",
+       "slot": 2,
+       "min": -16,
+       "max": 16
+      },
+      {
+       "name": "1.6KHz",
+       "slot": 3,
+       "min": -16,
+       "max": 16
+      },
+      {
+       "name": "4KHz",
+       "slot": 4,
+       "min": -16,
+       "max": 16
+      }
+     ]
+    },
+    {
+     "id": 1,
+     "name": "METAL EQ",
+     "params": [
+      {
+       "name": "80Hz",
+       "slot": 0,
+       "min": -16,
+       "max": 16
+      },
+      {
+       "name": "240Hz",
+       "slot": 1,
+       "min": -16,
+       "max": 16
+      },
+      {
+       "name": "750Hz",
+       "slot": 2,
+       "min": -16,
+       "max": 16
+      },
+      {
+       "name": "2.2KHz",
+       "slot": 3,
+       "min": -16,
+       "max": 16
+      },
+      {
+       "name": "6.6KHz",
+       "slot": 4,
+       "min": -16,
+       "max": 16
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "6BANDS EQ",
+     "params": [
+      {
+       "name": "100Hz",
+       "slot": 0,
+       "min": -16,
+       "max": 16
+      },
+      {
+       "name": "200Hz",
+       "slot": 1,
+       "min": -16,
+       "max": 16
+      },
+      {
+       "name": "400Hz",
+       "slot": 2,
+       "min": -16,
+       "max": 16
+      },
+      {
+       "name": "800Hz",
+       "slot": 3,
+       "min": -16,
+       "max": 16
+      },
+      {
+       "name": "1.6KHz",
+       "slot": 4,
+       "min": -16,
+       "max": 16
+      },
+      {
+       "name": "3.2KHz",
+       "slot": 5,
+       "min": -16,
+       "max": 16
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "CUSTOM EQ",
+     "params": [
+      {
+       "name": "GAIN1",
+       "slot": 0,
+       "min": -16,
+       "max": 16
+      },
+      {
+       "name": "GAIN2",
+       "slot": 2,
+       "min": -16,
+       "max": 16
+      },
+      {
+       "name": "GAIN3",
+       "slot": 4,
+       "min": -16,
+       "max": 16
+      },
+      {
+       "name": "FREQ1",
+       "slot": 6,
+       "min": 60,
+       "max": 18000,
+       "unit": "hz"
+      },
+      {
+       "name": "FREQ2",
+       "slot": 7,
+       "min": 60,
+       "max": 18000,
+       "unit": "hz"
+      },
+      {
+       "name": "FREQ3",
+       "slot": 8,
+       "min": 60,
+       "max": 18000,
+       "unit": "hz"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "MOD",
+   "slots": 7,
+   "effects": [
+    {
+     "id": 0,
+     "name": "PHASER",
+     "params": [
+      {
+       "name": "RATE",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "LEVEL",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DEPTH",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 1,
+     "name": "STEP PHASER",
+     "params": [
+      {
+       "name": "RATE",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "LEVEL",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DEPTH",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "FAT PHASER",
+     "params": [
+      {
+       "name": "RATE",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "LEVEL",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DEPTH",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "FLANGER",
+     "params": [
+      {
+       "name": "RATE",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MIX",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "F.BACK",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "JET-FLANGER",
+     "params": [
+      {
+       "name": "RATE",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MIX",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "F.BACK",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "name": "TREMOLO",
+     "params": [
+      {
+       "name": "RATE",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MIX",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "name": "STUTTER",
+     "params": [
+      {
+       "name": "RATE",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MIX",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 7,
+     "name": "VIBRATO",
+     "params": [
+      {
+       "name": "RATE",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DEPTH",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "PITCH SHIFT",
+     "params": [
+      {
+       "name": "PITCH",
+       "slot": 5,
+       "min": -120,
+       "max": 120,
+       "step": 0.1
+      },
+      {
+       "name": "MIX",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 9,
+     "name": "DETUNE",
+     "params": [
+      {
+       "name": "PITCH",
+       "slot": 4,
+       "min": -200,
+       "max": 200,
+       "step": 0.1
+      },
+      {
+       "name": "MIX",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 10,
+     "name": "ROTARY",
+     "params": [
+      {
+       "name": "RATE",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MIX",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 11,
+     "name": "ANA-CHORUS",
+     "params": [
+      {
+       "name": "RATE",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MIX",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DEPTH",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 12,
+     "name": "TRI-CHORUS",
+     "params": [
+      {
+       "name": "RATE",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MIX",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DEPTH",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 13,
+     "name": "RING MOD",
+     "params": [
+      {
+       "name": "RATE",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MIX",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 14,
+     "name": "Q-FILTER",
+     "params": [
+      {
+       "name": "RATE",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MIX",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "Q",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 15,
+     "name": "HIGH PASS",
+     "params": [
+      {
+       "name": "RATE",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MIX",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "RANGE",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 16,
+     "name": "LOW PASS",
+     "params": [
+      {
+       "name": "RATE",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MIX",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "RANGE",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 17,
+     "name": "SLOW GEAR",
+     "params": [
+      {
+       "name": "RISE",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "LEVEL",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 18,
+     "name": "LOFI",
+     "params": [
+      {
+       "name": "SAMPLE",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "MIX",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "BIT",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "DELAY",
+   "slots": 7,
+   "effects": [
+    {
+     "id": 0,
+     "name": "DIGITAL",
+     "params": [
+      {
+       "name": "LEVEL",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "F.BACK",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TIME",
+       "slot": 2,
+       "min": 40,
+       "max": 2500,
+       "unit": "ms"
+      },
+      {
+       "name": "SUB-D",
+       "slot": 3,
+       "options": [
+        "OFF",
+        "1/4",
+        "1/4T",
+        "1/4D",
+        "1/8",
+        "1/8T",
+        "1/8D",
+        "1/16",
+        "1/16T",
+        "1/16D"
+       ],
+       "min": 0,
+       "max": 9,
+       "syncs": "TIME"
+      }
+     ]
+    },
+    {
+     "id": 1,
+     "name": "ANALOG",
+     "params": [
+      {
+       "name": "LEVEL",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "F.BACK",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TIME",
+       "slot": 2,
+       "min": 40,
+       "max": 2500,
+       "unit": "ms"
+      },
+      {
+       "name": "SUB-D",
+       "slot": 3,
+       "options": [
+        "OFF",
+        "1/4",
+        "1/4T",
+        "1/4D",
+        "1/8",
+        "1/8T",
+        "1/8D",
+        "1/16",
+        "1/16T",
+        "1/16D"
+       ],
+       "min": 0,
+       "max": 9,
+       "syncs": "TIME"
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "REAL",
+     "params": [
+      {
+       "name": "LEVEL",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "F.BACK",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TIME",
+       "slot": 2,
+       "min": 40,
+       "max": 2500,
+       "unit": "ms"
+      },
+      {
+       "name": "SUB-D",
+       "slot": 3,
+       "options": [
+        "OFF",
+        "1/4",
+        "1/4T",
+        "1/4D",
+        "1/8",
+        "1/8T",
+        "1/8D",
+        "1/16",
+        "1/16T",
+        "1/16D"
+       ],
+       "min": 0,
+       "max": 9,
+       "syncs": "TIME"
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "TAPE",
+     "params": [
+      {
+       "name": "LEVEL",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "F.BACK",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TIME",
+       "slot": 2,
+       "min": 40,
+       "max": 2500,
+       "unit": "ms"
+      },
+      {
+       "name": "SUB-D",
+       "slot": 3,
+       "options": [
+        "OFF",
+        "1/4",
+        "1/4T",
+        "1/4D",
+        "1/8",
+        "1/8T",
+        "1/8D",
+        "1/16",
+        "1/16T",
+        "1/16D"
+       ],
+       "min": 0,
+       "max": 9,
+       "syncs": "TIME"
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "MOD",
+     "params": [
+      {
+       "name": "LEVEL",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "F.BACK",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TIME",
+       "slot": 2,
+       "min": 40,
+       "max": 2500,
+       "unit": "ms"
+      },
+      {
+       "name": "SUB-D",
+       "slot": 3,
+       "options": [
+        "OFF",
+        "1/4",
+        "1/4T",
+        "1/4D",
+        "1/8",
+        "1/8T",
+        "1/8D",
+        "1/16",
+        "1/16T",
+        "1/16D"
+       ],
+       "min": 0,
+       "max": 9,
+       "syncs": "TIME"
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "name": "REVERSE",
+     "params": [
+      {
+       "name": "LEVEL",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "F.BACK",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TIME",
+       "slot": 2,
+       "min": 40,
+       "max": 2500,
+       "unit": "ms"
+      },
+      {
+       "name": "SUB-D",
+       "slot": 3,
+       "options": [
+        "OFF",
+        "1/4",
+        "1/4T",
+        "1/4D",
+        "1/8",
+        "1/8T",
+        "1/8D",
+        "1/16",
+        "1/16T",
+        "1/16D"
+       ],
+       "min": 0,
+       "max": 9,
+       "syncs": "TIME"
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "name": "PINGPONG",
+     "params": [
+      {
+       "name": "LEVEL",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "F.BACK",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TIME",
+       "slot": 2,
+       "min": 40,
+       "max": 2500,
+       "unit": "ms"
+      },
+      {
+       "name": "SUB-D",
+       "slot": 3,
+       "options": [
+        "OFF",
+        "1/4",
+        "1/4T",
+        "1/4D",
+        "1/8",
+        "1/8T",
+        "1/8D",
+        "1/16",
+        "1/16T",
+        "1/16D"
+       ],
+       "min": 0,
+       "max": 9,
+       "syncs": "TIME"
+      }
+     ]
+    },
+    {
+     "id": 7,
+     "name": "DYNAMIC",
+     "params": [
+      {
+       "name": "LEVEL",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "F.BACK",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TIME",
+       "slot": 2,
+       "min": 40,
+       "max": 2500,
+       "unit": "ms"
+      },
+      {
+       "name": "SUB-D",
+       "slot": 3,
+       "options": [
+        "OFF",
+        "1/4",
+        "1/4T",
+        "1/4D",
+        "1/8",
+        "1/8T",
+        "1/8D",
+        "1/16",
+        "1/16T",
+        "1/16D"
+       ],
+       "min": 0,
+       "max": 9,
+       "syncs": "TIME"
+      },
+      {
+       "name": "THRES",
+       "slot": 6,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "DUAL DELAY",
+     "params": [
+      {
+       "name": "LEVEL",
+       "slot": 0,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "F.BACK",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TIME A",
+       "slot": 2,
+       "min": 40,
+       "max": 2500,
+       "unit": "ms"
+      },
+      {
+       "name": "SUB A",
+       "slot": 3,
+       "options": [
+        "OFF",
+        "1/4",
+        "1/4T",
+        "1/4D",
+        "1/8",
+        "1/8T",
+        "1/8D",
+        "1/16",
+        "1/16T",
+        "1/16D"
+       ],
+       "min": 0,
+       "max": 9,
+       "syncs": "TIME A"
+      },
+      {
+       "name": "TIME B",
+       "slot": 4,
+       "min": 40,
+       "max": 2500,
+       "unit": "ms"
+      },
+      {
+       "name": "SUB B",
+       "slot": 5,
+       "options": [
+        "OFF",
+        "1/4",
+        "1/4T",
+        "1/4D",
+        "1/8",
+        "1/8T",
+        "1/8D",
+        "1/16",
+        "1/16T",
+        "1/16D"
+       ],
+       "min": 0,
+       "max": 9,
+       "syncs": "TIME B"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "REVERB",
+   "slots": 4,
+   "effects": [
+    {
+     "id": 0,
+     "name": "ROOM",
+     "params": [
+      {
+       "name": "P.DELAY",
+       "slot": 0,
+       "min": 0,
+       "max": 500
+      },
+      {
+       "name": "LEVEL",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DECAY",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 1,
+     "name": "HALL",
+     "params": [
+      {
+       "name": "P.DELAY",
+       "slot": 0,
+       "min": 0,
+       "max": 500
+      },
+      {
+       "name": "LEVEL",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DECAY",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 2,
+     "name": "CHURCH",
+     "params": [
+      {
+       "name": "P.DELAY",
+       "slot": 0,
+       "min": 0,
+       "max": 500
+      },
+      {
+       "name": "LEVEL",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DECAY",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "PLATE",
+     "params": [
+      {
+       "name": "P.DELAY",
+       "slot": 0,
+       "min": 0,
+       "max": 500
+      },
+      {
+       "name": "LEVEL",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DECAY",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 4,
+     "name": "SPRING",
+     "params": [
+      {
+       "name": "P.DELAY",
+       "slot": 0,
+       "min": 0,
+       "max": 500
+      },
+      {
+       "name": "LEVEL",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DECAY",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 5,
+     "name": "MOD",
+     "params": [
+      {
+       "name": "P.DELAY",
+       "slot": 0,
+       "min": 0,
+       "max": 500
+      },
+      {
+       "name": "LEVEL",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DECAY",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    },
+    {
+     "id": 6,
+     "name": "CAVE",
+     "params": [
+      {
+       "name": "P.DELAY",
+       "slot": 0,
+       "min": 0,
+       "max": 500
+      },
+      {
+       "name": "LEVEL",
+       "slot": 1,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "DECAY",
+       "slot": 2,
+       "min": 0,
+       "max": 100
+      },
+      {
+       "name": "TONE",
+       "slot": 3,
+       "min": 0,
+       "max": 100
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

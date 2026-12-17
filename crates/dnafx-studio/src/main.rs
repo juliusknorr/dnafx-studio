@@ -1,5 +1,7 @@
-use dnafx::catalog::catalog;
-use dnafx::preset::Preset;
+mod knob;
+
+use dnafx::catalog::{ParamDef, catalog};
+use dnafx::preset::{Block, Preset};
 use dnafx::protocol::{self, Event, USER_SLOTS};
 use dnafx::usb::{Session, SessionEvent};
 use futures::StreamExt;
@@ -7,11 +9,11 @@ use gpui_kit::base::input::{InputEvent, InputState};
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::*;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use knob::{KnobDrag, NoPreview};
 use std::borrow::Cow;
 
 gpui_kit::assets::icon_assets!(
@@ -30,6 +32,7 @@ gpui_kit::assets::icon_assets!(
         Usb,
         FolderOpen,
         Download,
+        Upload,
         Save,
         RefreshCw,
         Cable
@@ -71,6 +74,8 @@ const BLOCK_ICONS: [&str; 9] = [
 ];
 const LCD_BG: u32 = 0x0d120c;
 const LCD_TEXT: u32 = 0xffb347;
+/// Pixels of vertical drag for a full knob turn.
+const KNOB_TRAVEL: f32 = 180.;
 
 fn led(block: usize) -> Hsla {
     rgb(BLOCK_HUES[block]).into()
@@ -88,6 +93,10 @@ fn glow(color: Hsla) -> Vec<BoxShadow> {
 
 fn icon(path: &'static str) -> Icon {
     Icon::empty().path(path)
+}
+
+fn slot_label(p: &Preset) -> SharedString {
+    format!("P{:03} {}", p.slot, p.name).into()
 }
 
 struct Device {
@@ -109,13 +118,18 @@ struct Studio {
     device: Option<Device>,
     status: SharedString,
     busy: bool,
+    /// Preset sent to the pedal, waiting for its write confirmation.
+    pending_write: Option<Preset>,
     filter: String,
     search: Entity<InputState>,
-    editor_key: Option<EditorKey>,
-    sliders: Vec<(usize, Entity<SliderState>)>,
+    name: Entity<InputState>,
+    save_target: Entity<SelectState<Vec<SharedString>>>,
     effect_select: Option<Entity<SelectState<Vec<SharedString>>>>,
-    _editor_subs: Vec<Subscription>,
-    _search_sub: Subscription,
+    editor_key: Option<EditorKey>,
+    /// Knob being dragged: slot, pointer y and value when the drag started.
+    knob_drag: Option<(usize, Pixels, i32)>,
+    _subs: Vec<Subscription>,
+    _effect_sub: Option<Subscription>,
 }
 
 impl Studio {
@@ -125,13 +139,34 @@ impl Studio {
         cx: &mut Context<Self>,
     ) -> Self {
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search presets"));
-        let search_sub =
+        let name = cx.new(|cx| InputState::new(window, cx).placeholder("Preset name"));
+        let save_target =
+            cx.new(|cx| SelectState::new(Vec::<SharedString>::new(), None, window, cx));
+        let subs = vec![
             cx.subscribe_in(&search, window, |this, state, event: &InputEvent, _, cx| {
                 if let InputEvent::Change = event {
                     this.filter = state.read(cx).value().to_lowercase();
                     cx.notify();
                 }
-            });
+            }),
+            cx.subscribe_in(&name, window, |this, state, event: &InputEvent, _, cx| {
+                if let InputEvent::Change = event {
+                    let value: String = state
+                        .read(cx)
+                        .value()
+                        .chars()
+                        .filter(|c| c.is_ascii() && !c.is_control())
+                        .take(14)
+                        .collect();
+                    if let Some(p) = this.presets.get_mut(this.selected)
+                        && p.name != value
+                    {
+                        p.name = value;
+                        cx.notify();
+                    }
+                }
+            }),
+        ];
         let mut this = Self {
             presets: Vec::new(),
             stored: Vec::new(),
@@ -141,13 +176,16 @@ impl Studio {
             device: None,
             status: "Looking for the pedal…".into(),
             busy: false,
+            pending_write: None,
             filter: String::new(),
             search,
-            editor_key: None,
-            sliders: Vec::new(),
+            name,
+            save_target,
             effect_select: None,
-            _editor_subs: Vec::new(),
-            _search_sub: search_sub,
+            editor_key: None,
+            knob_drag: None,
+            _subs: subs,
+            _effect_sub: None,
         };
         match backup {
             Some(path) => this.load_backup(&path),
@@ -235,9 +273,15 @@ impl Studio {
                 }
             }
             SessionEvent::Pedal(Event::WriteOk) => {
-                if let Some(p) = self.presets.get(self.selected) {
-                    self.stored[self.selected] = p.clone();
-                    self.status = format!("Saved P{:03} {}", p.slot, p.name).into();
+                if let Some(p) = self.pending_write.take()
+                    && let Some(i) = self.index_of(p.slot)
+                {
+                    self.status = format!("Saved {}", slot_label(&p)).into();
+                    self.stored[i] = p.clone();
+                    self.presets[i] = p;
+                    if i != self.selected {
+                        self.select_preset(i, cx);
+                    }
                 }
             }
             SessionEvent::Pedal(_) => return,
@@ -300,24 +344,60 @@ impl Studio {
     }
 
     /// Applies an edit to the selected block and sends it to the pedal live.
-    fn edit_block(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut dnafx::preset::Block)) {
+    fn edit_block(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Block)) {
         let index = self.block;
         let Some(p) = self.presets.get_mut(self.selected) else {
             return;
         };
+        let before = p.blocks[index].clone();
         f(&mut p.blocks[index]);
-        let msg = protocol::set_block(index, &p.blocks[index]);
-        self.send(msg);
-        cx.notify();
+        if p.blocks[index] != before {
+            let msg = protocol::set_block(index, &p.blocks[index]);
+            self.send(msg);
+            cx.notify();
+        }
+    }
+
+    fn param_def(&self, slot: usize) -> Option<&'static ParamDef> {
+        let block = &self.presets.get(self.selected)?.blocks[self.block];
+        block
+            .def(self.block)
+            .1?
+            .params
+            .iter()
+            .find(|d| d.slot == slot)
+    }
+
+    fn set_param(&mut self, slot: usize, value: i32, cx: &mut Context<Self>) {
+        let Some(def) = self.param_def(slot) else {
+            return;
+        };
+        let raw = def.to_raw(value);
+        self.edit_block(cx, |b| b.params[slot] = raw);
+    }
+
+    fn param_value(&self, slot: usize) -> Option<i32> {
+        let raw = self.presets.get(self.selected)?.blocks[self.block].params[slot];
+        Some(self.param_def(slot)?.to_display(raw))
+    }
+
+    fn save_target_slot(&self, cx: &App) -> Option<u8> {
+        let label = self.save_target.read(cx).selected_value()?;
+        label.get(1..4)?.parse().ok()
     }
 
     fn save(&mut self, cx: &mut Context<Self>) {
-        let Some(p) = self.presets.get(self.selected) else {
+        let Some(mut p) = self.presets.get(self.selected).cloned() else {
             return;
         };
-        match protocol::write_preset(p) {
+        let Some(target) = self.save_target_slot(cx) else {
+            return;
+        };
+        p.slot = target;
+        match protocol::write_preset(&p) {
             Ok(msg) if self.session.is_some() => {
-                self.status = format!("Saving P{:03}…", p.slot).into();
+                self.status = format!("Saving {}…", slot_label(&p)).into();
+                self.pending_write = Some(p);
                 self.send(msg);
             }
             Ok(_) => self.status = "Connect the pedal to save".into(),
@@ -342,6 +422,47 @@ impl Studio {
             };
             let _ = this.update(cx, |this, cx| {
                 this.load_backup(&path);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Loads a .phb file into the selected preset (unsaved) and plays it on the pedal.
+    fn import_phb(&mut self, cx: &mut Context<Self>) {
+        let paths = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Import preset".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = paths.await else {
+                return;
+            };
+            let Some(path) = paths.first().cloned() else {
+                return;
+            };
+            let json = std::fs::read_to_string(&path)
+                .map_err(|e| e.to_string())
+                .and_then(|s| {
+                    serde_json::from_str::<serde_json::Value>(&s).map_err(|e| e.to_string())
+                });
+            let _ = this.update(cx, |this, cx| {
+                let Some(base) = this.presets.get(this.selected).cloned() else {
+                    return;
+                };
+                match json.and_then(|j| Preset::from_phb(&j, &base).map_err(|e| e.to_string())) {
+                    Ok(p) => {
+                        for (i, b) in p.blocks.iter().enumerate() {
+                            this.send(protocol::set_block(i, b));
+                        }
+                        this.status = format!("Imported {} (not saved yet)", path.display()).into();
+                        this.presets[this.selected] = p;
+                        this.editor_key = None;
+                    }
+                    Err(e) => this.status = format!("Import failed: {e}").into(),
+                }
                 cx.notify();
             });
         })
@@ -376,29 +497,47 @@ impl Studio {
 
     // ---- editor widgets ----
 
-    /// (Re)builds the effect picker and parameter sliders when the shown block changes.
+    /// Syncs the name field, save target and effect picker with the shown preset and block.
     fn ensure_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(preset) = self.presets.get(self.selected) else {
+        let Some(preset) = self.presets.get(self.selected).cloned() else {
             return;
         };
-        let block = preset.blocks[self.block].clone();
-        let key = (self.selected, self.block, block.effect);
+        let key = (self.selected, self.block, preset.blocks[self.block].effect);
         if self.editor_key == Some(key) {
             return;
         }
+        let preset_changed = self
+            .editor_key
+            .is_none_or(|(sel, _, _)| sel != self.selected);
         self.editor_key = Some(key);
-        let def = &catalog().blocks[self.block];
-        let mut subs = Vec::new();
 
-        let names: Vec<SharedString> = def
+        if preset_changed {
+            self.name
+                .update(cx, |s, cx| s.set_value(preset.name.clone(), window, cx));
+            let targets: Vec<SharedString> = self
+                .stored
+                .iter()
+                .filter(|p| USER_SLOTS.contains(&p.slot))
+                .map(slot_label)
+                .collect();
+            let default = targets
+                .iter()
+                .position(|t| t.get(1..4).and_then(|n| n.parse().ok()) == Some(preset.slot));
+            self.save_target.update(cx, |s, cx| {
+                s.set_items(targets, window, cx);
+                s.set_selected_index(Some(IndexPath::new(default.unwrap_or(0))), window, cx);
+            });
+        }
+
+        let names: Vec<SharedString> = catalog().blocks[self.block]
             .effects
             .iter()
             .filter(|e| !e.is_user_slot())
             .map(|e| e.name.clone().into())
             .collect();
-        let current = Some(IndexPath::new(block.effect as usize));
+        let current = Some(IndexPath::new(preset.blocks[self.block].effect as usize));
         let select = cx.new(|cx| SelectState::new(names.clone(), current, window, cx));
-        subs.push(cx.subscribe_in(
+        self._effect_sub = Some(cx.subscribe_in(
             &select,
             window,
             move |this, _, event: &SelectEvent<Vec<SharedString>>, _, cx| {
@@ -411,46 +550,6 @@ impl Studio {
             },
         ));
         self.effect_select = Some(select);
-
-        self.sliders = def
-            .effect(block.effect)
-            .map(|e| &e.params[..])
-            .unwrap_or_default()
-            .iter()
-            .map(|p| {
-                let value = p.to_display(block.params[p.slot]) as f32;
-                let (min, max, slot) = (p.min as f32, p.max as f32, p.slot);
-                let state = cx.new(|_| {
-                    SliderState::new()
-                        .min(min)
-                        .max(max)
-                        .step(1.0)
-                        .default_value(value)
-                });
-                subs.push(cx.subscribe_in(
-                    &state,
-                    window,
-                    move |this, _, event: &SliderEvent, _, cx| {
-                        if let SliderEvent::Change(v) = event {
-                            let block = this.block;
-                            let Some(def) = this.presets[this.selected].blocks[block]
-                                .def(block)
-                                .1
-                                .and_then(|e| e.params.iter().find(|d| d.slot == slot))
-                            else {
-                                return;
-                            };
-                            let raw = def.to_raw(v.start().round() as i32);
-                            if this.presets[this.selected].blocks[block].params[slot] != raw {
-                                this.edit_block(cx, |b| b.params[slot] = raw);
-                            }
-                        }
-                    },
-                ));
-                (slot, state)
-            })
-            .collect();
-        self._editor_subs = subs;
     }
 
     // ---- rendering ----
@@ -607,12 +706,12 @@ impl Studio {
     }
 
     fn render_lcd(&self, preset: &Preset, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
         let lcd: Hsla = rgb(LCD_TEXT).into();
         let dirty = self.stored.get(self.selected) != Some(preset);
-        let can_save = USER_SLOTS.contains(&preset.slot) && self.session.is_some();
-        h_flex()
-            .gap_5()
+        let target = self.save_target_slot(cx);
+        let overwrites = target.is_some_and(|t| t != preset.slot);
+        v_flex()
+            .gap_3()
             .px_6()
             .py_4()
             .rounded_xl()
@@ -627,59 +726,61 @@ impl Studio {
                 inset: false,
             }])
             .child(
-                div()
-                    .font_family("Menlo")
-                    .text_size(px(44.))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(lcd)
-                    .child(format!("{:03}", preset.slot)),
-            )
-            .child(
-                v_flex()
-                    .flex_1()
+                h_flex()
+                    .gap_5()
                     .child(
                         div()
                             .font_family("Menlo")
-                            .text_2xl()
+                            .text_size(px(44.))
+                            .font_weight(FontWeight::BOLD)
                             .text_color(lcd)
-                            .child(preset.name.to_uppercase()),
+                            .child(format!("{:03}", preset.slot)),
                     )
                     .child(
-                        div()
-                            .font_family("Menlo")
-                            .text_xs()
-                            .text_color(lcd.opacity(0.6))
-                            .child(if dirty {
+                        v_flex()
+                            .flex_1()
+                            .child(div().font_family("Menlo").text_2xl().text_color(lcd).child(preset.name.to_uppercase()))
+                            .child(div().font_family("Menlo").text_xs().text_color(lcd.opacity(0.6)).child(if dirty {
                                 "EDITED · NOT SAVED"
                             } else if USER_SLOTS.contains(&preset.slot) {
                                 "USER PRESET"
                             } else {
                                 "FACTORY PRESET"
-                            }),
+                            })),
                     ),
             )
             .child(
-                Button::new("export")
-                    .small()
-                    .ghost()
-                    .icon(icon("icons/download.svg"))
-                    .label("Export .phb")
-                    .text_color(theme.foreground)
-                    .on_click(cx.listener(|this, _, _, cx| this.export_phb(cx))),
-            )
-            .child(
-                Button::new("save")
-                    .small()
-                    .primary()
-                    .icon(icon("icons/save.svg"))
-                    .label("Save")
-                    .disabled(!(dirty && can_save))
-                    .tooltip(if USER_SLOTS.contains(&preset.slot) {
-                        "Write this preset to the pedal"
-                    } else {
-                        "Factory presets (P001-P150) are never overwritten"
-                    })
-                    .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
+                h_flex()
+                    .gap_2()
+                    .child(div().w(px(170.)).child(Input::new(&self.name).small()))
+                    .child(div().w(px(200.)).child(Select::new(&self.save_target).small().title_prefix("Save to ").menu_max_h(px(320.))))
+                    .child(
+                        Button::new("save")
+                            .small()
+                            .primary()
+                            .icon(icon("icons/save.svg"))
+                            .label(if overwrites { "Save (overwrite)" } else { "Save" })
+                            .disabled(self.session.is_none() || target.is_none() || (!dirty && !overwrites))
+                            .tooltip("Write to the selected user slot; factory presets P001-P150 are never overwritten")
+                            .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
+                    )
+                    .child(div().flex_1())
+                    .child(
+                        Button::new("import")
+                            .small()
+                            .ghost()
+                            .icon(icon("icons/upload.svg"))
+                            .label("Import .phb")
+                            .on_click(cx.listener(|this, _, _, cx| this.import_phb(cx))),
+                    )
+                    .child(
+                        Button::new("export")
+                            .small()
+                            .ghost()
+                            .icon(icon("icons/download.svg"))
+                            .label("Export .phb")
+                            .on_click(cx.listener(|this, _, _, cx| this.export_phb(cx))),
+                    ),
             )
     }
 
@@ -772,41 +873,82 @@ impl Studio {
         row.child(jack("OUT"))
     }
 
+    fn render_knob(
+        &self,
+        p: &ParamDef,
+        raw: u16,
+        color: Hsla,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let theme = cx.theme().clone();
+        let value = p.to_display(raw);
+        let fraction = (value - p.min) as f32 / (p.max - p.min).max(1) as f32;
+        let slot = p.slot;
+        let span = (p.max - p.min) as f32;
+        v_flex()
+            .items_center()
+            .gap_1()
+            .w(px(96.))
+            .child(
+                div()
+                    .id(("knob", slot))
+                    .cursor_ns_resize()
+                    .child(knob::face(
+                        fraction,
+                        color,
+                        theme.muted,
+                        theme.secondary_active,
+                    ))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, e: &MouseDownEvent, _, _| {
+                            this.knob_drag =
+                                this.param_value(slot).map(|v| (slot, e.position.y, v));
+                        }),
+                    )
+                    .on_drag(KnobDrag(slot), |_, _, _, cx| cx.new(|_| NoPreview))
+                    .on_drag_move(
+                        cx.listener(move |this, e: &DragMoveEvent<KnobDrag>, _, cx| {
+                            let Some((s, y0, v0)) = this.knob_drag else {
+                                return;
+                            };
+                            if s != e.drag(cx).0 {
+                                return;
+                            }
+                            let delta = f32::from(y0 - e.event.position.y) / KNOB_TRAVEL * span;
+                            this.set_param(s, v0 + delta.round() as i32, cx);
+                        }),
+                    )
+                    .on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| {
+                        let dy = f32::from(e.delta.pixel_delta(px(16.)).y);
+                        if dy.abs() >= 1. {
+                            let step = if dy > 0. { 1 } else { -1 };
+                            if let Some(v) = this.param_value(slot) {
+                                this.set_param(slot, v + step, cx);
+                            }
+                        }
+                    })),
+            )
+            .child(div().text_sm().font_family("Menlo").child(p.format(raw)))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(p.name.clone()),
+            )
+            .into_any_element()
+    }
+
     fn render_editor(&self, preset: &Preset, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
         let block = &preset.blocks[self.block];
         let (def, effect) = block.def(self.block);
         let color = led(self.block);
-        let rows: Vec<_> = effect
+        let knobs: Vec<_> = effect
             .map(|e| &e.params[..])
             .unwrap_or_default()
             .iter()
-            .filter_map(|p| {
-                let (_, state) = self.sliders.iter().find(|(slot, _)| *slot == p.slot)?;
-                Some(
-                    h_flex()
-                        .gap_4()
-                        .child(
-                            div()
-                                .w(px(96.))
-                                .text_sm()
-                                .text_color(theme.muted_foreground)
-                                .child(p.name.clone()),
-                        )
-                        .child(div().flex_1().child(Slider::new(state)))
-                        .child(
-                            div()
-                                .w(px(84.))
-                                .py_0p5()
-                                .rounded_md()
-                                .bg(theme.secondary)
-                                .text_sm()
-                                .font_family("Menlo")
-                                .text_center()
-                                .child(p.format(block.params[p.slot])),
-                        ),
-                )
-            })
+            .map(|p| self.render_knob(p, block.params[p.slot], color, cx))
             .collect();
         v_flex()
             .gap_5()
@@ -854,7 +996,13 @@ impl Studio {
                             })),
                     ),
             )
-            .child(v_flex().gap_3().children(rows))
+            .child(
+                h_flex()
+                    .flex_wrap()
+                    .gap_4()
+                    .justify_center()
+                    .children(knobs),
+            )
     }
 }
 
@@ -921,7 +1069,7 @@ fn main() {
         gpui_kit::init(cx);
         Theme::change(ThemeMode::Dark, None, cx);
         let options = WindowOptions {
-            window_bounds: Some(WindowBounds::centered(None, size(px(1240.), px(800.)), cx)),
+            window_bounds: Some(WindowBounds::centered(None, size(px(1240.), px(820.)), cx)),
             titlebar: Some(TitlebarOptions {
                 title: Some("dnafx studio".into()),
                 ..Default::default()

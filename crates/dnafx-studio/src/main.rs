@@ -2,6 +2,7 @@ mod history;
 mod knob;
 mod monitor;
 mod setlist;
+mod viz;
 
 use dnafx::catalog::{ParamDef, catalog};
 use dnafx::preset::{Block, Preset};
@@ -160,6 +161,8 @@ struct Studio {
     monitor: Option<monitor::Monitor>,
     _meter_task: Option<Task<()>>,
     monitor_gain: f32,
+    visuals: bool,
+    viz: viz::Viz,
     /// Displayed peak per channel in dBFS, with decay.
     meter: [f32; 2],
 }
@@ -224,6 +227,8 @@ impl Studio {
             monitor: None,
             _meter_task: None,
             monitor_gain: 0.,
+            visuals: true,
+            viz: viz::Viz::default(),
             meter: [-60.; 2],
         };
         match backup {
@@ -261,6 +266,10 @@ impl Studio {
                     for (shown, peak) in this.meter.iter_mut().zip(m.shared.take_peaks()) {
                         *shown = monitor::to_db(peak).max(*shown - 1.5);
                     }
+                    if this.visuals {
+                        let peak = this.meter[0].max(this.meter[1]);
+                        this.viz.update(m.shared.scope(), m.rate, peak);
+                    }
                     cx.notify();
                     true
                 });
@@ -270,6 +279,11 @@ impl Studio {
             }
         }));
         cx.notify();
+    }
+
+    /// Visuals to draw, when they are on and there is audio.
+    fn active_viz(&self) -> Option<&viz::Viz> {
+        (self.visuals && self.monitor.is_some()).then_some(&self.viz)
     }
 
     fn nudge_gain(&mut self, db: f32, cx: &mut Context<Self>) {
@@ -322,6 +336,17 @@ impl Studio {
                     .checked(self.monitor.is_some())
                     .label("Monitor")
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_monitor(cx))),
+            )
+            .child(
+                Switch::new("visuals")
+                    .checked(self.visuals)
+                    .label("Visuals")
+                    .tooltip("Make the window react to the pedal's sound while monitoring")
+                    .on_click(cx.listener(|this, on: &bool, _, cx| {
+                        this.visuals = *on;
+                        this.viz = viz::Viz::default();
+                        cx.notify();
+                    })),
             )
             .child(
                 div()
@@ -1042,21 +1067,31 @@ impl Studio {
         let dirty = self.stored.get(self.selected) != Some(preset);
         let target = self.save_target_slot(cx);
         let overwrites = target.is_some_and(|t| t != preset.slot);
+        let viz = self.active_viz();
+        let (level, flash) = viz.map_or((0., 0.), |v| (v.level, v.flash));
         v_flex()
+            .relative()
             .gap_3()
             .px_6()
             .py_4()
             .rounded_xl()
             .bg(rgb(LCD_BG))
             .border_1()
-            .border_color(lcd.opacity(0.25))
+            .border_color(lcd.opacity(0.25 + 0.75 * flash))
             .shadow(vec![BoxShadow {
-                color: lcd.opacity(0.12),
+                color: lcd.opacity(0.12 + 0.35 * level),
                 offset: point(px(0.), px(0.)),
-                blur_radius: px(24.),
-                spread_radius: px(0.),
+                blur_radius: px(24. + 48. * level),
+                spread_radius: px(8. * flash),
                 inset: false,
             }])
+            .children(viz.map(|v| {
+                div()
+                    .absolute()
+                    .inset_0()
+                    .opacity(0.35)
+                    .child(viz::scope(v.scope.clone(), lcd))
+            }))
             .child(
                 h_flex()
                     .gap_5()
@@ -1203,6 +1238,19 @@ impl Studio {
                             theme.secondary
                         })
                         .when(!b.on, |d| d.opacity(0.7))
+                        .when_some(self.active_viz().filter(|_| b.on), |d, v| {
+                            // Each block reacts to its own part of the spectrum, left to right.
+                            let band = v.bands[i * viz::BANDS / preset.blocks.len()];
+                            d.border_color(color.opacity(0.4 + 0.6 * band)).shadow(vec![
+                                BoxShadow {
+                                    color: color.opacity(0.2 + 0.6 * band),
+                                    offset: point(px(0.), px(0.)),
+                                    blur_radius: px(4. + 28. * band),
+                                    spread_radius: px(0.),
+                                    inset: false,
+                                },
+                            ])
+                        })
                         .hover(|d| d.border_color(color.opacity(0.6)))
                         .child(
                             h_flex()
@@ -1427,8 +1475,12 @@ impl Render for Studio {
                 .h_full()
                 .p_6()
                 .gap_5()
+                .when_some(self.active_viz(), |d, v| {
+                    d.bg(hsla(v.hue, 0.7, 0.03 + 0.07 * v.level + 0.05 * v.flash, 1.))
+                })
                 .child(self.render_lcd(&preset, cx))
                 .child(self.render_chain(&preset, cx))
+                .children(self.active_viz().map(|v| viz::spectrum(v.bands, v.hue)))
                 .child(self.render_editor(&preset, cx))
                 .child(div().flex_1())
                 .child(self.render_monitor(cx))

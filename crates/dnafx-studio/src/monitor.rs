@@ -4,8 +4,8 @@
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use ringbuf::HeapRb;
 use ringbuf::traits::{Consumer, Observer, Producer, Split};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 
 /// Name of the pedal's USB audio device.
 pub const DEVICE_NAME: &str = "DNAfx GiT Core";
@@ -15,14 +15,46 @@ const MAX_FRAMES: usize = 2048;
 
 type Frame = [f32; 2];
 
-/// Peak levels per channel since the UI last read them, and the output gain.
+/// Samples kept for the visuals.
+const SCOPE_LEN: usize = 2048;
+
+/// The last `SCOPE_LEN` mono samples, as a ring.
+#[derive(Default)]
+struct Scope {
+    buf: Vec<f32>,
+    pos: usize,
+}
+
+impl Scope {
+    fn push(&mut self, x: f32) {
+        if self.buf.len() < SCOPE_LEN {
+            self.buf.push(x);
+        } else {
+            self.buf[self.pos] = x;
+            self.pos = (self.pos + 1) % SCOPE_LEN;
+        }
+    }
+
+    fn ordered(&self) -> Vec<f32> {
+        let (newer, older) = self.buf.split_at(self.pos);
+        [older, newer].concat()
+    }
+}
+
+/// Peak levels per channel since the UI last read them, recent samples and the output gain.
 #[derive(Default)]
 pub struct Shared {
     peak: [AtomicU32; 2],
     gain: AtomicU32,
+    scope: Mutex<Scope>,
 }
 
 impl Shared {
+    /// The most recent mono samples, oldest first.
+    pub fn scope(&self) -> Vec<f32> {
+        self.scope.lock().map(|s| s.ordered()).unwrap_or_default()
+    }
+
     /// Returns and resets the peaks (linear, 0.0..=1.0+).
     pub fn take_peaks(&self) -> [f32; 2] {
         [0, 1].map(|c| f32::from_bits(self.peak[c].swap(0, Ordering::Relaxed)))
@@ -90,6 +122,7 @@ pub struct Monitor {
     pub shared: Arc<Shared>,
     pub output_name: String,
     pub bluetooth: bool,
+    pub rate: u32,
 }
 
 fn err(e: impl std::fmt::Display) -> String {
@@ -128,10 +161,15 @@ impl Monitor {
             .build_input_stream::<f32, _, _>(
                 in_cfg,
                 move |data, _| {
+                    // Never block the audio thread: skip the visuals for this buffer if the UI holds the lock.
+                    let mut scope = meter.scope.try_lock().ok();
                     for frame in data.chunks(in_ch) {
                         let f = [frame[0], *frame.get(1).unwrap_or(&frame[0])];
                         meter.record_peak(0, f[0].abs());
                         meter.record_peak(1, f[1].abs());
+                        if let Some(s) = scope.as_mut() {
+                            s.push((f[0] + f[1]) * 0.5);
+                        }
                         let _ = tx.try_push(f);
                     }
                 },
@@ -173,7 +211,9 @@ impl Monitor {
 
         input_stream.play().map_err(err)?;
         output_stream.play().map_err(err)?;
+        let rate = in_cfg.sample_rate;
         Ok(Self {
+            rate,
             _input: input_stream,
             _output: output_stream,
             shared,
@@ -225,5 +265,17 @@ mod tests {
         assert!((s.gain() - 10.).abs() < 1e-4);
         assert_eq!(to_db(1.), 0.);
         assert_eq!(to_db(0.), -60.);
+    }
+
+    #[test]
+    fn scope_keeps_the_newest_samples_in_order() {
+        let mut s = Scope::default();
+        for i in 0..SCOPE_LEN + 3 {
+            s.push(i as f32);
+        }
+        let v = s.ordered();
+        assert_eq!(v.len(), SCOPE_LEN);
+        assert_eq!(v[0], 3.);
+        assert_eq!(v[SCOPE_LEN - 1], (SCOPE_LEN + 2) as f32);
     }
 }

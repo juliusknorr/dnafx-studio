@@ -1388,6 +1388,7 @@ dependencies = [
  "futures",
  "gpui-kit",
  "ringbuf",
+ "serde",
  "serde_json",
 ]
 

@@ -1,5 +1,7 @@
+mod history;
 mod knob;
 mod monitor;
+mod setlist;
 
 use dnafx::catalog::{ParamDef, catalog};
 use dnafx::preset::{Block, Preset};
@@ -14,7 +16,9 @@ use gpui_kit::component::switch::Switch;
 use gpui_kit::component::*;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use history::History;
 use knob::{KnobDrag, NoPreview};
+use setlist::Setlist;
 use std::borrow::Cow;
 
 gpui_kit::assets::icon_assets!(
@@ -36,7 +40,25 @@ gpui_kit::assets::icon_assets!(
         Upload,
         Save,
         RefreshCw,
-        Cable
+        Cable,
+        Undo2,
+        Redo2,
+        RotateCcw,
+        ListPlus,
+        ListMinus,
+        X
+    ]
+);
+
+actions!(
+    studio,
+    [
+        Undo,
+        Redo,
+        NextPreset,
+        PrevPreset,
+        NextInSetlist,
+        PrevInSetlist
     ]
 );
 
@@ -131,6 +153,10 @@ struct Studio {
     knob_drag: Option<(usize, Pixels, i32)>,
     _subs: Vec<Subscription>,
     _effect_sub: Option<Subscription>,
+    /// Undo history of the selected preset, keyed by its slot.
+    history: (u8, History<Preset>),
+    setlist: Setlist,
+    focus: FocusHandle,
     monitor: Option<monitor::Monitor>,
     _meter_task: Option<Task<()>>,
     monitor_gain: f32,
@@ -192,6 +218,9 @@ impl Studio {
             knob_drag: None,
             _subs: subs,
             _effect_sub: None,
+            history: (0, History::default()),
+            setlist: Setlist::load(),
+            focus: cx.focus_handle(),
             monitor: None,
             _meter_task: None,
             monitor_gain: 0.,
@@ -201,6 +230,7 @@ impl Studio {
             Some(path) => this.load_backup(&path),
             None => this.connect(cx),
         }
+        this.focus.focus(window, cx);
         this
     }
 
@@ -477,18 +507,115 @@ impl Studio {
     }
 
     /// Applies an edit to the selected block and sends it to the pedal live.
-    fn edit_block(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Block)) {
+    fn edit_block(
+        &mut self,
+        key: Option<history::Key>,
+        cx: &mut Context<Self>,
+        f: impl FnOnce(&mut Block),
+    ) {
         let index = self.block;
-        let Some(p) = self.presets.get_mut(self.selected) else {
+        let Some(before) = self.presets.get(self.selected).cloned() else {
             return;
         };
-        let before = p.blocks[index].clone();
-        f(&mut p.blocks[index]);
-        if p.blocks[index] != before {
-            let msg = protocol::set_block(index, &p.blocks[index]);
-            self.send(msg);
+        let mut block = before.blocks[index].clone();
+        f(&mut block);
+        if block != before.blocks[index] {
+            self.history().record(key, &before);
+            self.send(protocol::set_block(index, &block));
+            self.presets[self.selected].blocks[index] = block;
             cx.notify();
         }
+    }
+
+    fn history_for_selected(&self) -> Option<&History<Preset>> {
+        let slot = self.presets.get(self.selected)?.slot;
+        (self.history.0 == slot).then_some(&self.history.1)
+    }
+
+    fn history(&mut self) -> &mut History<Preset> {
+        let slot = self.presets.get(self.selected).map_or(0, |p| p.slot);
+        if self.history.0 != slot {
+            self.history = (slot, History::default());
+        }
+        &mut self.history.1
+    }
+
+    /// Shows `preset` (keeping the typed name) and sends the blocks that differ to the pedal.
+    fn apply(&mut self, mut preset: Preset, cx: &mut Context<Self>) {
+        let current = &self.presets[self.selected];
+        preset.name = current.name.clone();
+        for (i, (new, old)) in preset.blocks.iter().zip(&current.blocks).enumerate() {
+            if new != old {
+                self.send(protocol::set_block(i, new));
+            }
+        }
+        self.presets[self.selected] = preset;
+        self.editor_key = None;
+        cx.notify();
+    }
+
+    fn undo(&mut self, cx: &mut Context<Self>) {
+        let Some(current) = self.presets.get(self.selected).cloned() else {
+            return;
+        };
+        if let Some(p) = self.history().undo(&current) {
+            self.apply(p, cx);
+        }
+    }
+
+    fn redo(&mut self, cx: &mut Context<Self>) {
+        let Some(current) = self.presets.get(self.selected).cloned() else {
+            return;
+        };
+        if let Some(p) = self.history().redo(&current) {
+            self.apply(p, cx);
+        }
+    }
+
+    /// Back to what the pedal has stored, as one undoable step.
+    fn revert_to_stored(&mut self, cx: &mut Context<Self>) {
+        let (Some(current), Some(stored)) = (
+            self.presets.get(self.selected).cloned(),
+            self.stored.get(self.selected).cloned(),
+        ) else {
+            return;
+        };
+        if current.blocks != stored.blocks || current.exp != stored.exp {
+            self.history().record(None, &current);
+            self.apply(stored, cx);
+        }
+    }
+
+    fn step_preset(&mut self, delta: isize, cx: &mut Context<Self>) {
+        let last = self.presets.len().saturating_sub(1);
+        let i = self.selected.saturating_add_signed(delta).min(last);
+        if !self.presets.is_empty() && i != self.selected {
+            self.select_preset(i, cx);
+        }
+    }
+
+    fn step_setlist(&mut self, delta: isize, cx: &mut Context<Self>) {
+        let current = self.presets.get(self.selected).map_or(0, |p| p.slot);
+        if let Some(i) = self
+            .setlist
+            .step(current, delta)
+            .and_then(|slot| self.index_of(slot))
+        {
+            self.select_preset(i, cx);
+        }
+    }
+
+    fn toggle_setlist(&mut self, slot: u8, cx: &mut Context<Self>) {
+        match self.setlist.slots.iter().position(|&s| s == slot) {
+            Some(i) => {
+                self.setlist.slots.remove(i);
+            }
+            None => self.setlist.slots.push(slot),
+        }
+        if let Err(e) = self.setlist.save() {
+            self.status = format!("Could not save the setlist: {e}").into();
+        }
+        cx.notify();
     }
 
     fn param_def(&self, slot: usize) -> Option<&'static ParamDef> {
@@ -506,7 +633,8 @@ impl Studio {
             return;
         };
         let raw = def.to_raw(value);
-        self.edit_block(cx, |b| b.params[slot] = raw);
+        let key = (self.block, slot);
+        self.edit_block(Some(key), cx, |b| b.params[slot] = raw);
     }
 
     fn param_value(&self, slot: usize) -> Option<i32> {
@@ -587,6 +715,7 @@ impl Studio {
                 };
                 match json.and_then(|j| Preset::from_phb(&j, &base).map_err(|e| e.to_string())) {
                     Ok(p) => {
+                        this.history().record(None, &base);
                         for (i, b) in p.blocks.iter().enumerate() {
                             this.send(protocol::set_block(i, b));
                         }
@@ -678,7 +807,8 @@ impl Studio {
                     return;
                 };
                 if let Some(id) = names.iter().position(|n| n == name) {
-                    this.edit_block(cx, |b| b.effect = id as u16);
+                    let key = (this.block, usize::MAX);
+                    this.edit_block(Some(key), cx, |b| b.effect = id as u16);
                 }
             },
         ));
@@ -747,7 +877,10 @@ impl Studio {
                                 .child("USER"),
                         )
                     })
-                    .on_click(cx.listener(move |this, _, _, cx| this.select_preset(i, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.focus.focus(window, cx);
+                        this.select_preset(i, cx)
+                    }))
             })
             .collect();
         v_flex()
@@ -801,6 +934,9 @@ impl Studio {
                     .pb_2()
                     .children(list),
             )
+            .when(!self.setlist.slots.is_empty(), |d| {
+                d.child(self.render_setlist(cx))
+            })
             .child(
                 h_flex()
                     .p_3()
@@ -836,6 +972,69 @@ impl Studio {
                             .on_click(cx.listener(|this, _, _, cx| this.open_backup(cx))),
                     ),
             )
+    }
+
+    fn render_setlist(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme().clone();
+        let current = self.presets.get(self.selected).map(|p| p.slot);
+        let rows = self.setlist.slots.iter().enumerate().map(|(n, &slot)| {
+            let name = self
+                .index_of(slot)
+                .map_or("?".to_string(), |i| self.presets[i].name.clone());
+            h_flex()
+                .id(("setlist", n))
+                .gap_2()
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .text_sm()
+                .cursor_pointer()
+                .when(current == Some(slot), |d| {
+                    d.bg(rgb(LCD_BG)).text_color(rgb(LCD_TEXT))
+                })
+                .hover(|d| d.bg(theme.secondary_hover))
+                .child(
+                    div()
+                        .w_5()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(format!("{}.", n + 1)),
+                )
+                .child(div().flex_1().truncate().child(format!("{slot:03} {name}")))
+                .child(
+                    Button::new(("setlist-remove", n))
+                        .xsmall()
+                        .ghost()
+                        .icon(icon("icons/x.svg"))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.toggle_setlist(slot, cx)
+                        })),
+                )
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if let Some(i) = this.index_of(slot) {
+                        this.focus.focus(window, cx);
+                        this.select_preset(i, cx);
+                    }
+                }))
+        });
+        v_flex()
+            .max_h(px(240.))
+            .px_2()
+            .py_2()
+            .gap_1()
+            .border_t_1()
+            .border_color(theme.border)
+            .child(
+                h_flex()
+                    .px_2()
+                    .justify_between()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child("SETLIST")
+                    .child("← →"),
+            )
+            .child(div().id("setlist-rows").overflow_y_scroll().children(rows))
     }
 
     fn render_lcd(&self, preset: &Preset, cx: &mut Context<Self>) -> impl IntoElement {
@@ -897,7 +1096,44 @@ impl Studio {
                             .tooltip("Write to the selected user slot; factory presets P001-P150 are never overwritten")
                             .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
                     )
+                    .child(
+                        Button::new("undo")
+                            .small()
+                            .ghost()
+                            .icon(icon("icons/undo-2.svg"))
+                            .tooltip("Undo (⌘Z)")
+                            .disabled(!self.history_for_selected().is_some_and(|h| h.can_undo()))
+                            .on_click(cx.listener(|this, _, _, cx| this.undo(cx))),
+                    )
+                    .child(
+                        Button::new("redo")
+                            .small()
+                            .ghost()
+                            .icon(icon("icons/redo-2.svg"))
+                            .tooltip("Redo (⇧⌘Z)")
+                            .disabled(!self.history_for_selected().is_some_and(|h| h.can_redo()))
+                            .on_click(cx.listener(|this, _, _, cx| this.redo(cx))),
+                    )
+                    .child(
+                        Button::new("revert")
+                            .small()
+                            .ghost()
+                            .icon(icon("icons/rotate-ccw.svg"))
+                            .tooltip("Revert to the stored preset")
+                            .disabled(!dirty)
+                            .on_click(cx.listener(|this, _, _, cx| this.revert_to_stored(cx))),
+                    )
                     .child(div().flex_1())
+                    .child({
+                        let slot = preset.slot;
+                        let listed = self.setlist.slots.contains(&slot);
+                        Button::new("setlist")
+                            .small()
+                            .ghost()
+                            .icon(icon(if listed { "icons/list-minus.svg" } else { "icons/list-plus.svg" }))
+                            .label(if listed { "In setlist" } else { "Add to setlist" })
+                            .on_click(cx.listener(move |this, _, _, cx| this.toggle_setlist(slot, cx)))
+                    })
                     .child(
                         Button::new("import")
                             .small()
@@ -944,6 +1180,10 @@ impl Studio {
             let (def, effect) = b.def(i);
             let color = led(i);
             let selected = i == self.block;
+            let changed = self
+                .stored
+                .get(self.selected)
+                .is_some_and(|s| &s.blocks[i] != b);
             row = row
                 .child(
                     v_flex()
@@ -986,7 +1226,8 @@ impl Studio {
                                 .text_xs()
                                 .font_weight(FontWeight::BOLD)
                                 .text_color(theme.muted_foreground)
-                                .child(def.name.clone()),
+                                .child(def.name.clone())
+                                .when(changed, |d| d.text_color(rgb(LCD_TEXT)).child(" •")),
                         )
                         .child(
                             div()
@@ -999,7 +1240,10 @@ impl Studio {
                                 })
                                 .child(effect.map_or("?".to_string(), |e| e.name.clone())),
                         )
-                        .on_click(cx.listener(move |this, _, _, cx| this.select_block(i, cx))),
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.focus.focus(window, cx);
+                            this.select_block(i, cx)
+                        })),
                 )
                 .child(cable());
         }
@@ -1010,6 +1254,7 @@ impl Studio {
         &self,
         p: &ParamDef,
         raw: u16,
+        changed: bool,
         color: Hsla,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -1035,6 +1280,7 @@ impl Studio {
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, e: &MouseDownEvent, _, _| {
+                            this.history().split();
                             this.knob_drag =
                                 this.param_value(slot).map(|v| (slot, e.position.y, v));
                         }),
@@ -1062,7 +1308,13 @@ impl Studio {
                         }
                     })),
             )
-            .child(div().text_sm().font_family("Menlo").child(p.format(raw)))
+            .child(
+                div()
+                    .text_sm()
+                    .font_family("Menlo")
+                    .when(changed, |d| d.text_color(rgb(LCD_TEXT)))
+                    .child(p.format(raw)),
+            )
             .child(
                 div()
                     .text_xs()
@@ -1077,11 +1329,19 @@ impl Studio {
         let block = &preset.blocks[self.block];
         let (def, effect) = block.def(self.block);
         let color = led(self.block);
+        let stored = self
+            .stored
+            .get(self.selected)
+            .map(|s| &s.blocks[self.block])
+            .filter(|s| s.effect == block.effect);
         let knobs: Vec<_> = effect
             .map(|e| &e.params[..])
             .unwrap_or_default()
             .iter()
-            .map(|p| self.render_knob(p, block.params[p.slot], color, cx))
+            .map(|p| {
+                let changed = stored.is_some_and(|s| s.params[p.slot] != block.params[p.slot]);
+                self.render_knob(p, block.params[p.slot], changed, color, cx)
+            })
             .collect();
         v_flex()
             .gap_5()
@@ -1125,7 +1385,7 @@ impl Studio {
                             .label(if block.on { "On" } else { "Off" })
                             .on_change(cx.listener(|this, on: &bool, _, cx| {
                                 let on = *on;
-                                this.edit_block(cx, |b| b.on = on);
+                                this.edit_block(None, cx, |b| b.on = on);
                             })),
                     ),
             )
@@ -1190,6 +1450,14 @@ impl Render for Studio {
                 .into_any_element(),
         };
         h_flex()
+            .key_context("Studio")
+            .track_focus(&self.focus)
+            .on_action(cx.listener(|this, _: &Undo, _, cx| this.undo(cx)))
+            .on_action(cx.listener(|this, _: &Redo, _, cx| this.redo(cx)))
+            .on_action(cx.listener(|this, _: &NextPreset, _, cx| this.step_preset(1, cx)))
+            .on_action(cx.listener(|this, _: &PrevPreset, _, cx| this.step_preset(-1, cx)))
+            .on_action(cx.listener(|this, _: &NextInSetlist, _, cx| this.step_setlist(1, cx)))
+            .on_action(cx.listener(|this, _: &PrevInSetlist, _, cx| this.step_setlist(-1, cx)))
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
@@ -1202,6 +1470,18 @@ fn main() {
     gpui_kit::application().with_assets(Assets).run(move |cx| {
         gpui_kit::init(cx);
         Theme::change(ThemeMode::Dark, None, cx);
+        let ctx = Some("Studio");
+        cx.bind_keys([
+            KeyBinding::new("cmd-z", Undo, ctx),
+            KeyBinding::new("cmd-shift-z", Redo, ctx),
+            KeyBinding::new("down", NextPreset, ctx),
+            KeyBinding::new("up", PrevPreset, ctx),
+            // Page turner foot switches send PageDown/PageUp.
+            KeyBinding::new("right", NextInSetlist, ctx),
+            KeyBinding::new("pagedown", NextInSetlist, ctx),
+            KeyBinding::new("left", PrevInSetlist, ctx),
+            KeyBinding::new("pageup", PrevInSetlist, ctx),
+        ]);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::centered(None, size(px(1240.), px(820.)), cx)),
             titlebar: Some(TitlebarOptions {

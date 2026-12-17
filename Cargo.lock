@@ -1312,6 +1312,7 @@ name = "dnafx-studio"
 version = "0.1.0"
 dependencies = [
  "dnafx",
+ "futures",
  "gpui-kit",
  "serde_json",
 ]

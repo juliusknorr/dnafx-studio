@@ -105,18 +105,7 @@ impl Pedal {
     }
 }
 
-/// Known requests. A reply uses the request's command with the top bit cleared.
-pub mod cmd {
-    /// -> 200 x 0x20 (preset record) + 0x32 (unknown, 10 bytes)
-    pub const GET_PRESETS: u8 = 0xa0;
-    /// -> 0x41: 20 x 16-byte names of the user amp/cab slots
-    pub const GET_USER_SLOTS: u8 = 0xc1;
-    /// -> 0x0c: 6 bytes, meaning unknown yet
-    pub const GET_STATE: u8 = 0x8c;
-    pub const SELECT_PRESET: u8 = 0x96;
-    /// No args -> 0x01: model name and firmware versions
-    pub const IDENTIFY: u8 = 0x00;
-}
+pub use crate::protocol::cmd;
 
 /// Sent by the official editor before its first request.
 const WAKE: [u8; 7] = [0x06, 0xab, 0x5b, 0x00, 0x00, 0xff, 0xff];
@@ -211,6 +200,65 @@ impl Pedal {
     /// Switches the active preset (1..=200).
     pub fn select_preset(&self, slot: u8) -> Result<()> {
         self.send(&Message::new(cmd::SELECT_PRESET, [slot]))
+    }
+}
+
+pub enum SessionEvent {
+    Connected {
+        identity: Option<Identity>,
+        product: String,
+        presets: Vec<crate::preset::Preset>,
+    },
+    Pedal(crate::protocol::Event),
+    Failed(String),
+}
+
+/// A connection kept open on its own thread: requests go in through
+/// [`Session::send`], everything the pedal reports comes out through `on_event`.
+pub struct Session {
+    tx: std::sync::mpsc::Sender<Message>,
+}
+
+impl Session {
+    pub fn start(on_event: impl Fn(SessionEvent) + Send + 'static) -> Self {
+        let (tx, rx) = std::sync::mpsc::channel::<Message>();
+        std::thread::spawn(move || {
+            let run = || -> Result<()> {
+                let mut pedal = Pedal::open()?;
+                let identity = pedal.identify()?;
+                let snap = pedal.read_presets()?;
+                on_event(SessionEvent::Connected {
+                    identity,
+                    product: pedal.product.clone(),
+                    presets: snap.presets,
+                });
+                loop {
+                    loop {
+                        match rx.try_recv() {
+                            Ok(msg) => pedal.send(&msg)?,
+                            Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                            Err(std::sync::mpsc::TryRecvError::Disconnected) => return Ok(()),
+                        }
+                    }
+                    if let Some(r) = pedal.read_report(Duration::from_millis(10))? {
+                        pedal.decoder.push_report(&r);
+                        while let Some(d) = pedal.decoder.next_message() {
+                            let (Decoded::Message(m) | Decoded::BadCrc(m)) = d;
+                            on_event(SessionEvent::Pedal(crate::protocol::Event::parse(m)));
+                        }
+                    }
+                }
+            };
+            if let Err(e) = run() {
+                on_event(SessionEvent::Failed(e.to_string()));
+            }
+        });
+        Self { tx }
+    }
+
+    /// Queues a request; false when the connection is gone.
+    pub fn send(&self, msg: Message) -> bool {
+        self.tx.send(msg).is_ok()
     }
 }
 

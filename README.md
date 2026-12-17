@@ -11,9 +11,10 @@ Not affiliated with or endorsed by the pedal's manufacturer or vendor. Use at yo
 | Read all 200 presets | works |
 | Backup (raw) and export (official `.phb`) | works |
 | Show preset blocks with named parameters | works |
-| Switch active preset | sent, confirmation pending |
-| Desktop app: preset list, signal chain, parameter editor, offline backups | first version |
-| Upload / rename presets, live parameter edits | not yet |
+| Switch active preset | works |
+| Desktop app: preset search, signal chain, effect picker, parameter editor, offline backups | works |
+| Live block edits from the app, pedal knob changes shown in the app | implemented, testing |
+| Save to user presets (P151-P200, factory slots refused) | implemented, testing |
 | Custom IR upload | not yet |
 | Tuner, looper | not possible over USB |
 
@@ -39,10 +40,20 @@ aa 55 | len: u16 LE | cmd | args... | crc: u16 BE
 
 The checksum is CRC-16/GSM (poly `0x1021`, init `0`, xorout `0xffff`) over the length, command and args. Replies use the request's command with the top bit cleared (`0xa0` -> `0x20`). See [`frame.rs`](crates/dnafx/src/frame.rs), [`usb.rs`](crates/dnafx/src/usb.rs) and [`preset.rs`](crates/dnafx/src/preset.rs).
 
-## Credits
+## Prior art
 
-- [lminiero/dnafx-editor](https://github.com/lminiero/dnafx-editor) (MIT) for the first captured requests and the preset layout
-- [bjgillet/hbdnafx-git](https://github.com/bjgillet/hbdnafx-git) and [jblackiex/DNAfx_Hack](https://github.com/jblackiex/DNAfx_Hack) for early protocol notes
+Several people reverse-engineered this pedal before this project. They are well worth a look, and this one builds on their findings:
+
+| Project | What it is | What this project uses from it |
+| --- | --- | --- |
+| [ekoppen/dnafx-git-core-editor](https://github.com/ekoppen/dnafx-git-core-editor) (MIT) | Browser editor over WebHID, tested on a Core | Command map: live block edits (`0x82+n`), preset write/save, current-state dump, pedal events, factory/user slot split |
+| [lminiero/dnafx-editor](https://github.com/lminiero/dnafx-editor) (MIT) | C editor with CLI, HTTP and WebSocket control, Linux | First captured requests and report chunking |
+| [larsn03/dnafx-editor-go](https://github.com/larsn03/dnafx-editor-go) | Go editor with web GUI and AI preset generation | Cross-check of the protocol spec on an Advanced |
+| [alvaromr/DNAfx_GiTCore](https://github.com/alvaromr/DNAfx_GiTCore) (MIT) | Browser editor over WebHID: compare, reorder and write presets | Reference for editor features |
+| [jblackiex/DNAfx_Hack](https://github.com/jblackiex/DNAfx_Hack) | Preset switching from Raspberry Pi and Android, relay hack for tuner and looper | Finding that tuner and looper have no USB command |
+| [glebb/dnafx-preset](https://github.com/glebb/dnafx-preset), [bjgillet/hbdnafx-git](https://github.com/bjgillet/hbdnafx-git), [jblackiex/DNAfx_GiT_CLI](https://github.com/jblackiex/DNAfx_GiT_CLI) | Python tools for preset switching and early protocol notes | Background |
+
+What this project adds: a native desktop app (Rust, GPUI), a typed protocol library with tests against real pedal data, and a logger for the official macOS editor's HID traffic.
 
 `crates/dnafx/catalog.json` (effect names, parameter ranges and slot positions) is generated with `tools/gen-catalog.py` from the official editor's tables.
 

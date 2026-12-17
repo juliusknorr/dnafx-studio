@@ -9,6 +9,7 @@ const USAGE: &str = "usage: dnafx <command>
   list                     list presets on the pedal
   show <slot>              show one preset's blocks and parameters
   select <slot>            switch the active preset
+  current                  show the pedal's working memory (active preset with edits)
   backup <file.json>       save all raw preset records and user slot names
   export <dir>             save every preset as an official editor .phb file
   slots                    list user amp/cab slots (custom IRs)
@@ -98,7 +99,26 @@ fn main() -> Result<()> {
                     .context("preset not found")?,
             );
         }
-        Some("select") => Pedal::open()?.select_preset(slot_arg(&args)?)?,
+        Some("select") => {
+            let mut pedal = Pedal::open()?;
+            pedal.identify()?;
+            let replies = pedal.request(
+                &dnafx::protocol::select_preset(slot_arg(&args)?),
+                Duration::from_millis(300),
+            )?;
+            print_raw(&replies);
+        }
+        Some("current") => {
+            let mut pedal = Pedal::open()?;
+            pedal.identify()?;
+            for d in pedal.request(&dnafx::protocol::get_current(), Duration::from_millis(300))? {
+                let (Decoded::Message(m) | Decoded::BadCrc(m)) = d;
+                match dnafx::protocol::Event::parse(m) {
+                    dnafx::protocol::Event::Current(p) => show(&p),
+                    other => println!("{other:?}"),
+                }
+            }
+        }
         Some("slots") => {
             for (i, name) in Pedal::open()?.read_user_slots()?.iter().enumerate() {
                 println!("{:2} {name}", i + 1);

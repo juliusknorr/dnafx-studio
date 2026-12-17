@@ -9,3 +9,4 @@ repository.workspace = true
 dnafx.workspace = true
 serde_json.workspace = true
 gpui-kit = "1"
+futures = { version = "0.3", default-features = false, features = ["std"] }

@@ -114,6 +114,38 @@ pub mod cmd {
     /// -> 0x0c: 6 bytes, meaning unknown yet
     pub const GET_STATE: u8 = 0x8c;
     pub const SELECT_PRESET: u8 = 0x96;
+    /// No args -> 0x01: model name and firmware versions
+    pub const IDENTIFY: u8 = 0x00;
+}
+
+/// Sent by the official editor before its first request.
+const WAKE: [u8; 7] = [0x06, 0xab, 0x5b, 0x00, 0x00, 0xff, 0xff];
+
+#[derive(Debug, Clone)]
+pub struct Identity {
+    /// e.g. "DNAfx_GiT_Core". The USB product string can differ from this.
+    pub model: String,
+    pub versions: Vec<String>,
+}
+
+impl Identity {
+    /// Reply layout: model (32 bytes, NUL padded), then NUL-separated strings.
+    pub fn parse(args: &[u8]) -> Self {
+        let text = |b: &[u8]| {
+            String::from_utf8_lossy(b)
+                .trim_end_matches('\0')
+                .to_string()
+        };
+        let model = text(&args[..args.len().min(32)]);
+        let versions = args
+            .get(32..)
+            .unwrap_or_default()
+            .split(|&b| b == 0)
+            .filter(|s| s.len() > 1)
+            .map(|s| String::from_utf8_lossy(s).into_owned())
+            .collect();
+        Self { model, versions }
+    }
 }
 
 pub struct Snapshot {
@@ -132,6 +164,18 @@ fn messages(decoded: Vec<Decoded>) -> Vec<Message> {
 }
 
 impl Pedal {
+    pub fn identify(&mut self) -> Result<Option<Identity>> {
+        let mut wake = [0u8; REPORT_SIZE];
+        wake[..WAKE.len()].copy_from_slice(&WAKE);
+        self.write_report(&wake)?;
+        let raw =
+            messages(self.request(&Message::new(cmd::IDENTIFY, []), Duration::from_millis(200))?);
+        Ok(raw
+            .iter()
+            .find(|m| m.cmd == 0x01)
+            .map(|m| Identity::parse(&m.args)))
+    }
+
     pub fn read_presets(&mut self) -> Result<Snapshot> {
         let raw = messages(self.request(
             &Message::new(cmd::GET_PRESETS, [1]),
@@ -167,5 +211,21 @@ impl Pedal {
     /// Switches the active preset (1..=200).
     pub fn select_preset(&self, slot: u8) -> Result<()> {
         self.send(&Message::new(cmd::SELECT_PRESET, [slot]))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_identity_reply() {
+        // Captured from a DNAfx GiT Core.
+        let mut args = b"DNAfx_GiT_Core".to_vec();
+        args.resize(32, 0);
+        args.extend_from_slice(b"V1.0.0\0V1.0.0\0V1.0.3\0A\0V1.0.0\0");
+        let id = Identity::parse(&args);
+        assert_eq!(id.model, "DNAfx_GiT_Core");
+        assert_eq!(id.versions, ["V1.0.0", "V1.0.0", "V1.0.3", "V1.0.0"]);
     }
 }

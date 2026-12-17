@@ -7,3 +7,5 @@ repository.workspace = true
 
 [dependencies]
 dnafx.workspace = true
+serde_json.workspace = true
+gpui-kit = "1"

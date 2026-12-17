@@ -101,7 +101,9 @@ impl Preset {
             return Err(Error::Size(buf.len()));
         }
         let mut words = buf[1 + NAME_SIZE..]
-            .as_chunks::<2>().0.iter()
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|w| u16::from_le_bytes(*w));
         let mut blocks = Vec::with_capacity(9);
         for (i, def) in catalog().blocks.iter().enumerate() {

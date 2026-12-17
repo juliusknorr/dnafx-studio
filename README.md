@@ -12,6 +12,7 @@ Not affiliated with or endorsed by the pedal's manufacturer or vendor. Use at yo
 | Backup (raw) and export (official `.phb`) | works |
 | Show preset blocks with named parameters | works |
 | Switch active preset | sent, confirmation pending |
+| Desktop app: preset list, signal chain, parameter editor, offline backups | first version |
 | Upload / rename presets, live parameter edits | not yet |
 | Custom IR upload | not yet |
 | Tuner, looper | not possible over USB |
@@ -44,3 +45,19 @@ The checksum is CRC-16/GSM (poly `0x1021`, init `0`, xorout `0xffff`) over the l
 - [bjgillet/hbdnafx-git](https://github.com/bjgillet/hbdnafx-git) and [jblackiex/DNAfx_Hack](https://github.com/jblackiex/DNAfx_Hack) for early protocol notes
 
 `crates/dnafx/catalog.json` (effect names, parameter ranges and slot positions) is generated with `tools/gen-catalog.py` from the official editor's tables.
+
+## Desktop app
+
+```sh
+cargo run -p dnafx-studio                      # connects to the pedal
+cargo run -p dnafx-studio -- backup.json       # offline, from a `dnafx backup` file
+```
+
+## Capturing the official editor's traffic
+
+`tools/hid-logger` records every HID report the official macOS editor sends and receives, to find commands that are not decoded yet. It runs a re-signed copy of the app; the original is not modified.
+
+```sh
+tools/hid-logger/run.sh "/Applications/DNAfx GiT.app" capture.log
+tools/hid-logger/decode.py capture.log
+```

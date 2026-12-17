@@ -115,12 +115,7 @@ fn main() -> Result<()> {
                 );
             }
             let user_slots = pedal.read_user_slots()?;
-            let raw: Vec<_> = snap
-                .raw
-                .iter()
-                .map(|m| serde_json::json!({ "cmd": m.cmd, "args": hex(&m.args) }))
-                .collect();
-            let doc = serde_json::json!({ "format": "dnafx-backup-1", "product": pedal.product, "user_slots": user_slots, "replies": raw });
+            let doc = dnafx::backup::to_json(&pedal.product, &user_slots, &snap.raw);
             std::fs::write(file, serde_json::to_string_pretty(&doc)?)?;
             println!("saved {} presets to {file}", snap.presets.len());
         }

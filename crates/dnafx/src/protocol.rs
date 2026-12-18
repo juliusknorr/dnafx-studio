@@ -393,7 +393,7 @@ pub const EVENTS: &[(u8, u8, &str)] = &[
     (
         0x34,
         0x34,
-        "Status change, e.g. after an IR step: u8 code, 0.",
+        "Pedal screen changed: u8 screen, 0. `05` preset view, `12` tuner, `19` IR transfer. No tuner readings are sent.",
     ),
 ];
 

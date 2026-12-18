@@ -353,9 +353,16 @@ fn main() -> Result<()> {
         }
         Some("listen") => {
             let mut pedal = Pedal::open()?;
+            // The pedal reports changes once an editor has said hello.
+            pedal.identify()?;
             println!("{}: listening, Ctrl-C to stop", pedal.product);
+            let start = std::time::Instant::now();
             loop {
-                print_raw(&pedal.collect(Duration::from_millis(200), |_| {})?);
+                let msgs = pedal.collect(Duration::from_millis(200), |_| {})?;
+                if !msgs.is_empty() {
+                    print!("[{:7.2}s] ", start.elapsed().as_secs_f32());
+                    print_raw(&msgs);
+                }
             }
         }
         _ => bail!(USAGE),

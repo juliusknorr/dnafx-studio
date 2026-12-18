@@ -80,5 +80,5 @@ Effect: **Read** only answers, **Live** changes the working state, **Write** sto
 | --- | --- |
 | `02`-`0a` | Block 0-8 changed on the pedal: u16 words like SET_BLOCK. |
 | `16` | Preset selected on the pedal: slot. |
-| `34` | Status change, e.g. after an IR step: u8 code, 0. |
+| `34` | Pedal screen changed: u8 screen, 0. `05` preset view, `12` tuner, `19` IR transfer. No tuner readings are sent. |
 <!-- commands:end -->

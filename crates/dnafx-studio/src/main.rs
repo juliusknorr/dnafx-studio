@@ -1,6 +1,7 @@
 mod history;
 mod knob;
 mod library;
+mod looks;
 mod monitor;
 mod pedal;
 mod prefs;
@@ -1841,12 +1842,7 @@ impl Studio {
             )
     }
 
-    fn render_chain(
-        &self,
-        preset: &Preset,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    fn render_chain(&self, preset: &Preset, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
         let jack = |label: &'static str| {
             v_flex()
@@ -1869,13 +1865,15 @@ impl Studio {
         };
         let cable = || div().w_2().flex_none().h(px(2.)).bg(theme.border);
         let count = preset.blocks.len();
-        let mut pedals = preset.blocks.iter().enumerate().map(|(i, b)| {
+        let pedals = preset.blocks.iter().enumerate().map(|(i, b)| {
             let (def, effect) = b.def(i);
             self.pedal_style
                 .render(
                     pedal::Pedal {
                         index: i,
-                        color: led(i),
+                        color: effect
+                            .and_then(|e| looks::pedal(&e.name))
+                            .map_or(led(i), |c| rgb(c).into()),
                         icon: BLOCK_ICONS[i],
                         kind: def.name.clone().into(),
                         effect: effect.map_or("?".to_string(), |e| e.name.clone()).into(),
@@ -1887,11 +1885,13 @@ impl Studio {
                             .is_some_and(|s| &s.blocks[i] != b),
                         band: self.active_viz().map(|v| v.bands[i * viz::BANDS / count]),
                         knobs: effect
-                            .filter(|_| self.pedal_style == pedal::Style::Compact)
+                            .filter(|_| {
+                                i == pedal::AMP_BLOCK || self.pedal_style == pedal::Style::Compact
+                            })
                             .map_or(Vec::new(), |e| {
                                 e.params
                                     .iter()
-                                    .take(3)
+                                    .take(6)
                                     .map(|p| {
                                         let short: String = p.name.chars().take(4).collect();
                                         (short.to_uppercase().into(), p.fraction(b.params[p.slot]))
@@ -1909,46 +1909,50 @@ impl Studio {
                     this.select_block(i, cx)
                 }))
         });
-        // Jacks and cables take about this much of a row.
-        const OVERHEAD: f32 = 2. * 28. + 10. * 8.;
-        let available = window.viewport_size().width.as_f32()
-            - SIDEBAR_WIDTH
-            - if self.advanced { ADVANCED_WIDTH } else { 0. }
-            - 48.;
-        let per_row = pedal::per_row(count, available, OVERHEAD);
-        let mut first = h_flex()
-            .w_full()
+        // Rig layout: drive pedals into the amp head stacked on the cab, the rest on a pedalboard below.
+        let mut pedals = pedals.collect::<Vec<_>>().into_iter();
+        let mut next = || pedals.next().expect("9 blocks");
+        // Cables and jacks sit at pedal mid-height while the rig stands on the floor line.
+        let mid = px(pedal::HEIGHT / 2. - 1.);
+        let rig = h_flex()
+            .items_end()
+            .child(jack("IN").mb(px(pedal::HEIGHT / 2. - 10.)))
+            .child(cable().w_6().mb(mid))
+            .child(next())
+            .child(cable().w_4().mb(mid))
+            .child(next())
+            .child(cable().w_10().mb(mid))
+            .child(v_flex().gap_0p5().child(next()).child(next()));
+        let mut board = h_flex()
             .items_center()
-            .child(jack("IN"))
-            .child(cable());
-        for p in pedals.by_ref().take(per_row) {
-            first = first.child(p).child(cable());
-        }
-        // Scrolls sideways when even a row of 5 does not fit (minimum window, advanced panel open).
-        let chain = div().id("chain").w_full().overflow_x_scroll().pb_2();
-        if per_row == count {
-            return chain.child(first.child(jack("OUT")));
-        }
-        // Second row keeps the pedal width: a jack-wide indent and the OUT jack in the slot of the missing pedal.
-        let mut second = h_flex()
-            .w_full()
-            .items_center()
-            .child(div().w(px(16.)).flex_none())
-            .child(cable());
+            .px_5()
+            .py_4()
+            .rounded_xl()
+            .bg(theme.secondary)
+            .border_1()
+            .border_color(theme.border)
+            .shadow_md()
+            .child(jack("FROM CAB"))
+            .child(cable().w_4());
         for p in pedals {
-            second = second.child(p).child(cable());
+            board = board.child(p).child(cable().w_4());
         }
-        let missing = (2 * per_row - count) as f32;
-        chain.child(
-            v_flex().w_full().gap_3().child(first).child(
-                second.child(
-                    h_flex()
-                        .flex_1()
-                        .min_w(px(missing * pedal::MIN_WIDTH))
-                        .child(jack("OUT")),
-                ),
-            ),
-        )
+        // Scrolls sideways when the rig does not fit (narrow window, advanced panel open).
+        div()
+            .id("chain")
+            .flex()
+            .w_full()
+            .overflow_x_scroll()
+            .pb_2()
+            .child(
+                v_flex()
+                    .flex_none()
+                    .min_w_full()
+                    .items_center()
+                    .gap_5()
+                    .child(rig)
+                    .child(board.child(jack("OUT"))),
+            )
     }
 
     fn render_knob(
@@ -2185,7 +2189,7 @@ impl Render for Studio {
                         .p_6()
                         .gap_5()
                         .child(self.render_lcd(&preset, cx))
-                        .child(self.render_chain(&preset, window, cx))
+                        .child(self.render_chain(&preset, cx))
                         .children(self.active_viz().map(|v| viz::spectrum(v.bands, v.hue)))
                         .child(self.render_editor(&preset, cx))
                         .children(self.render_changes(&preset, cx)),

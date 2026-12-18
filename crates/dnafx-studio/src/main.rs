@@ -324,7 +324,7 @@ impl Studio {
         };
         let output = match &self.monitor {
             Some(m) if m.bluetooth => format!("→ {} (Bluetooth adds latency)", m.output_name),
-            Some(m) => format!("→ {}", m.output_name),
+            Some(m) => format!("→ {} · ≈{:.0} ms", m.output_name, m.latency_ms()),
             None => "Hear the pedal's USB audio on this Mac".into(),
         };
         h_flex()

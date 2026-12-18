@@ -9,9 +9,11 @@ use std::sync::{Arc, Mutex};
 
 /// Name of the pedal's USB audio device.
 pub const DEVICE_NAME: &str = "DNAfx GiT Core";
-/// Frames buffered before playback starts, and the most we let pile up (latency cap).
-const PRIME_FRAMES: usize = 256;
-const MAX_FRAMES: usize = 2048;
+/// Requested device buffer in frames (~1.5 ms at 44.1 kHz); DNAFX_BUFFER overrides it if this crackles.
+const BUFFER: u32 = 64;
+/// Frames buffered before playback starts, and the most we let pile up before dropping back to it.
+const PRIME_FRAMES: usize = 128;
+const MAX_FRAMES: usize = 512;
 
 type Frame = [f32; 2];
 
@@ -47,6 +49,7 @@ pub struct Shared {
     peak: [AtomicU32; 2],
     gain: AtomicU32,
     scope: Mutex<Scope>,
+    backlog: AtomicU32,
 }
 
 impl Shared {
@@ -58,6 +61,11 @@ impl Shared {
     /// Returns and resets the peaks (linear, 0.0..=1.0+).
     pub fn take_peaks(&self) -> [f32; 2] {
         [0, 1].map(|c| f32::from_bits(self.peak[c].swap(0, Ordering::Relaxed)))
+    }
+
+    /// Frames waiting between the input and the output right now.
+    pub fn backlog(&self) -> u32 {
+        self.backlog.load(Ordering::Relaxed)
     }
 
     pub fn set_gain_db(&self, db: f32) {
@@ -123,6 +131,35 @@ pub struct Monitor {
     pub output_name: String,
     pub bluetooth: bool,
     pub rate: u32,
+    /// Input plus output device buffer, in frames.
+    pub buffers: u32,
+}
+
+impl Monitor {
+    /// Delay added by this app: both device buffers plus the queue between them.
+    pub fn latency_ms(&self) -> f32 {
+        (self.buffers + self.shared.backlog()) as f32 * 1000. / self.rate as f32
+    }
+}
+
+/// The device's default config with the smallest buffer we want that it supports.
+fn small_buffer(cfg: cpal::SupportedStreamConfig) -> cpal::StreamConfig {
+    let want = std::env::var("DNAFX_BUFFER")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(BUFFER);
+    let mut config = cfg.config();
+    if let cpal::SupportedBufferSize::Range { min, max } = *cfg.buffer_size() {
+        config.buffer_size = cpal::BufferSize::Fixed(want.clamp(min, max));
+    }
+    config
+}
+
+fn frames(cfg: &cpal::StreamConfig) -> u32 {
+    match cfg.buffer_size {
+        cpal::BufferSize::Fixed(n) => n,
+        _ => 512,
+    }
 }
 
 fn err(e: impl std::fmt::Display) -> String {
@@ -148,8 +185,9 @@ impl Monitor {
             .description()
             .is_ok_and(|d| d.interface_type() == cpal::InterfaceType::Bluetooth);
 
-        let in_cfg = input.default_input_config().map_err(err)?.config();
-        let out_cfg = output.default_output_config().map_err(err)?.config();
+        let in_cfg = small_buffer(input.default_input_config().map_err(err)?);
+        let out_cfg = small_buffer(output.default_output_config().map_err(err)?);
+        let buffers = frames(&in_cfg) + frames(&out_cfg);
         let (in_ch, out_ch) = (in_cfg.channels as usize, out_cfg.channels as usize);
 
         let shared = Arc::new(Shared::default());
@@ -189,6 +227,9 @@ impl Monitor {
                     if backlog > MAX_FRAMES {
                         rx.skip(backlog - PRIME_FRAMES);
                     }
+                    gain_src
+                        .backlog
+                        .store(rx.occupied_len() as u32, Ordering::Relaxed);
                     if !primed {
                         if rx.occupied_len() < PRIME_FRAMES {
                             data.fill(0.);
@@ -214,6 +255,7 @@ impl Monitor {
         let rate = in_cfg.sample_rate;
         Ok(Self {
             rate,
+            buffers,
             _input: input_stream,
             _output: output_stream,
             shared,

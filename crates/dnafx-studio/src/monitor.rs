@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex};
 
 /// Name of the pedal's USB audio device.
 pub const DEVICE_NAME: &str = "DNAfx GiT Core";
-/// Requested device buffer in frames (~1.5 ms at 44.1 kHz); DNAFX_BUFFER overrides it if this crackles.
-const BUFFER: u32 = 64;
+/// Device buffer sizes offered in the UI, in frames; 64 is ~1.5 ms at 44.1 kHz.
+pub const BUFFER_SIZES: [u32; 4] = [32, 64, 128, 256];
 /// Frames buffered before playback starts, and the most we let pile up before dropping back to it.
 const PRIME_FRAMES: usize = 128;
 const MAX_FRAMES: usize = 512;
@@ -50,6 +50,7 @@ pub struct Shared {
     gain: AtomicU32,
     scope: Mutex<Scope>,
     backlog: AtomicU32,
+    dropouts: AtomicU32,
 }
 
 impl Shared {
@@ -66,6 +67,15 @@ impl Shared {
     /// Frames waiting between the input and the output right now.
     pub fn backlog(&self) -> u32 {
         self.backlog.load(Ordering::Relaxed)
+    }
+
+    /// Times the output ran dry or the system reported an xrun since the monitor started.
+    pub fn dropouts(&self) -> u32 {
+        self.dropouts.load(Ordering::Relaxed)
+    }
+
+    fn dropout(&self) {
+        self.dropouts.fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn set_gain_db(&self, db: f32) {
@@ -131,23 +141,26 @@ pub struct Monitor {
     pub output_name: String,
     pub bluetooth: bool,
     pub rate: u32,
-    /// Input plus output device buffer, in frames.
-    pub buffers: u32,
+    pub output_rate: u32,
+    /// Device buffers actually granted, in frames.
+    pub input_buffer: u32,
+    pub output_buffer: u32,
 }
 
 impl Monitor {
-    /// Delay added by this app: both device buffers plus the queue between them.
-    pub fn latency_ms(&self) -> f32 {
-        (self.buffers + self.shared.backlog()) as f32 * 1000. / self.rate as f32
+    /// Delay added by this app in ms: input buffer, queue, output buffer.
+    pub fn latency_ms(&self) -> [f32; 3] {
+        let ms = |frames: u32, rate: u32| frames as f32 * 1000. / rate as f32;
+        [
+            ms(self.input_buffer, self.rate),
+            ms(self.shared.backlog(), self.rate),
+            ms(self.output_buffer, self.output_rate),
+        ]
     }
 }
 
-/// The device's default config with the smallest buffer we want that it supports.
-fn small_buffer(cfg: cpal::SupportedStreamConfig) -> cpal::StreamConfig {
-    let want = std::env::var("DNAFX_BUFFER")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(BUFFER);
+/// The device's default config with the buffer size closest to `want` that it supports.
+fn small_buffer(cfg: cpal::SupportedStreamConfig, want: u32) -> cpal::StreamConfig {
     let mut config = cfg.config();
     if let cpal::SupportedBufferSize::Range { min, max } = *cfg.buffer_size() {
         config.buffer_size = cpal::BufferSize::Fixed(want.clamp(min, max));
@@ -167,7 +180,7 @@ fn err(e: impl std::fmt::Display) -> String {
 }
 
 impl Monitor {
-    pub fn start(gain_db: f32) -> Result<Self, String> {
+    pub fn start(gain_db: f32, buffer: u32) -> Result<Self, String> {
         let host = cpal::default_host();
         let input = host
             .input_devices()
@@ -185,9 +198,9 @@ impl Monitor {
             .description()
             .is_ok_and(|d| d.interface_type() == cpal::InterfaceType::Bluetooth);
 
-        let in_cfg = small_buffer(input.default_input_config().map_err(err)?);
-        let out_cfg = small_buffer(output.default_output_config().map_err(err)?);
-        let buffers = frames(&in_cfg) + frames(&out_cfg);
+        let in_cfg = small_buffer(input.default_input_config().map_err(err)?, buffer);
+        let out_cfg = small_buffer(output.default_output_config().map_err(err)?, buffer);
+        let (input_buffer, output_buffer) = (frames(&in_cfg), frames(&out_cfg));
         let (in_ch, out_ch) = (in_cfg.channels as usize, out_cfg.channels as usize);
 
         let shared = Arc::new(Shared::default());
@@ -211,7 +224,10 @@ impl Monitor {
                         let _ = tx.try_push(f);
                     }
                 },
-                |e| eprintln!("monitor input: {e}"),
+                {
+                    let shared = shared.clone();
+                    move |_| shared.dropout()
+                },
                 None,
             )
             .map_err(err)?;
@@ -238,14 +254,25 @@ impl Monitor {
                         primed = true;
                     }
                     let gain = gain_src.gain();
+                    let mut dry = false;
                     for out in data.chunks_mut(out_ch) {
-                        let f = resampler.next(|| rx.try_pop());
+                        let f = resampler.next(|| {
+                            let f = rx.try_pop();
+                            dry |= f.is_none();
+                            f
+                        });
                         for (i, s) in out.iter_mut().enumerate() {
                             *s = (f[i.min(1)] * gain).clamp(-1., 1.);
                         }
                     }
+                    if dry {
+                        gain_src.dropout();
+                    }
                 },
-                |e| eprintln!("monitor output: {e}"),
+                {
+                    let shared = shared.clone();
+                    move |_| shared.dropout()
+                },
                 None,
             )
             .map_err(err)?;
@@ -253,9 +280,12 @@ impl Monitor {
         input_stream.play().map_err(err)?;
         output_stream.play().map_err(err)?;
         let rate = in_cfg.sample_rate;
+        let output_rate = out_cfg.sample_rate;
         Ok(Self {
             rate,
-            buffers,
+            output_rate,
+            input_buffer,
+            output_buffer,
             _input: input_stream,
             _output: output_stream,
             shared,

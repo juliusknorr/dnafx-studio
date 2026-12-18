@@ -115,6 +115,36 @@ fn glow(color: Hsla) -> Vec<BoxShadow> {
     }]
 }
 
+const TOOLBAR_HEIGHT: f32 = 52.;
+
+/// Level bar for a peak in dBFS: green, amber above -12, red above -3.
+fn meter_bar(label: Option<&'static str>, db: f32, width: f32) -> impl IntoElement {
+    let color = if db < -12. {
+        rgb(0x4ade80)
+    } else if db < -3. {
+        rgb(0xfbbf24)
+    } else {
+        rgb(0xef4444)
+    };
+    h_flex()
+        .gap_2()
+        .children(label.map(|l| div().w_3().text_xs().child(l)))
+        .child(
+            div()
+                .w(px(width))
+                .h(px(5.))
+                .rounded_full()
+                .bg(rgb(0x1f2937))
+                .child(
+                    div()
+                        .h_full()
+                        .rounded_full()
+                        .bg(color)
+                        .w(relative(((db + 60.) / 60.).clamp(0., 1.))),
+                ),
+        )
+}
+
 fn icon(path: &'static str) -> Icon {
     Icon::empty().path(path)
 }
@@ -163,6 +193,8 @@ struct Studio {
     monitor_gain: f32,
     visuals: bool,
     viz: viz::Viz,
+    advanced: bool,
+    monitor_buffer: u32,
     /// Displayed peak per channel in dBFS, with decay.
     meter: [f32; 2],
 }
@@ -229,6 +261,8 @@ impl Studio {
             monitor_gain: 0.,
             visuals: true,
             viz: viz::Viz::default(),
+            advanced: false,
+            monitor_buffer: 64,
             meter: [-60.; 2],
         };
         match backup {
@@ -248,7 +282,7 @@ impl Studio {
             cx.notify();
             return;
         }
-        match monitor::Monitor::start(self.monitor_gain) {
+        match monitor::Monitor::start(self.monitor_gain, self.monitor_buffer) {
             Ok(m) => self.monitor = Some(m),
             Err(e) => {
                 self.status = e.into();
@@ -294,91 +328,267 @@ impl Studio {
         cx.notify();
     }
 
-    fn render_monitor(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let meter_bar = |label: &'static str, db: f32| {
-            let color = if db < -12. {
-                rgb(0x4ade80)
-            } else if db < -3. {
-                rgb(0xfbbf24)
-            } else {
-                rgb(0xef4444)
-            };
+    fn set_buffer(&mut self, frames: u32, cx: &mut Context<Self>) {
+        self.monitor_buffer = frames;
+        if self.monitor.is_some() {
+            self.toggle_monitor(cx);
+            self.toggle_monitor(cx);
+        }
+        cx.notify();
+    }
+
+    /// Unified title bar: app and pedal on the left, monitor and global actions on the right.
+    fn render_toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme().clone();
+        let device = match &self.device {
+            Some(d) => format!("{} · {}", d.name, d.firmware),
+            None => "offline".to_string(),
+        };
+        TitleBar::new().h(px(TOOLBAR_HEIGHT)).child(
             h_flex()
-                .gap_2()
-                .child(div().w_3().text_xs().child(label))
+                .w_full()
+                .pr_3()
+                .gap_3()
                 .child(
                     div()
-                        .w(px(220.))
-                        .h(px(6.))
-                        .rounded_full()
-                        .bg(rgb(0x1f2937))
+                        .size_7()
+                        .rounded_md()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .bg(rgb(LCD_BG))
+                        .child(icon("icons/guitar.svg").small().text_color(rgb(LCD_TEXT))),
+                )
+                .child(
+                    v_flex()
+                        .min_w_0()
                         .child(
                             div()
-                                .h_full()
-                                .rounded_full()
-                                .bg(color)
-                                .w(relative(((db + 60.) / 60.).clamp(0., 1.))),
+                                .text_sm()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child("dnafx studio"),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .truncate()
+                                .text_color(theme.muted_foreground)
+                                .child(device),
                         ),
                 )
+                .child(div().flex_1())
+                .child(
+                    Switch::new("monitor")
+                        .checked(self.monitor.is_some())
+                        .label("Monitor")
+                        .tooltip("Hear the pedal's USB audio (OTG port) on this Mac")
+                        .on_click(cx.listener(|this, _, _, cx| this.toggle_monitor(cx))),
+                )
+                .when(self.monitor.is_some(), |d| {
+                    d.child(
+                        v_flex()
+                            .gap_1()
+                            .child(meter_bar(None, self.meter[0], 64.))
+                            .child(meter_bar(None, self.meter[1], 64.)),
+                    )
+                })
+                .child(
+                    Button::new("visuals")
+                        .small()
+                        .ghost()
+                        .selected(self.visuals)
+                        .icon(icon("icons/sparkles.svg"))
+                        .tooltip("Visuals: make the window react to the sound while monitoring")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.visuals = !this.visuals;
+                            this.viz = viz::Viz::default();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Button::new("connect")
+                        .small()
+                        .ghost()
+                        .icon(icon(if self.device.is_some() {
+                            "icons/refresh-cw.svg"
+                        } else {
+                            "icons/usb.svg"
+                        }))
+                        .tooltip(if self.device.is_some() {
+                            "Reload presets from the pedal"
+                        } else {
+                            "Connect to the pedal"
+                        })
+                        .loading(self.busy)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.session = None;
+                            this.connect(cx)
+                        })),
+                )
+                .child(
+                    Button::new("open")
+                        .small()
+                        .ghost()
+                        .icon(icon("icons/folder-open.svg"))
+                        .tooltip("Open a backup to edit offline")
+                        .on_click(cx.listener(|this, _, _, cx| this.open_backup(cx))),
+                )
+                .child(
+                    Button::new("advanced")
+                        .small()
+                        .ghost()
+                        .selected(self.advanced)
+                        .icon(icon("icons/sliders-horizontal.svg"))
+                        .tooltip("Advanced: latency, buffer size, gain")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.advanced = !this.advanced;
+                            cx.notify();
+                        })),
+                ),
+        )
+    }
+
+    fn render_advanced(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme().clone();
+        let heading = |text: &'static str| {
+            div()
+                .text_xs()
+                .font_weight(FontWeight::BOLD)
+                .text_color(theme.muted_foreground)
+                .child(text)
         };
-        let output = match &self.monitor {
-            Some(m) if m.bluetooth => format!("→ {} (Bluetooth adds latency)", m.output_name),
-            Some(m) => format!("→ {} · ≈{:.0} ms", m.output_name, m.latency_ms()),
-            None => "Hear the pedal's USB audio on this Mac".into(),
+        let row = |label: &str, value: String| {
+            h_flex()
+                .justify_between()
+                .text_sm()
+                .child(
+                    div()
+                        .text_color(theme.muted_foreground)
+                        .child(label.to_string()),
+                )
+                .child(div().font_family("Menlo").child(value))
         };
-        h_flex()
-            .gap_4()
-            .items_center()
-            .text_sm()
+        let mut audio = v_flex().gap_2().child(heading("MONITOR LATENCY"));
+        match &self.monitor {
+            Some(m) => {
+                let [input, queue, output] = m.latency_ms();
+                let total = input + queue + output;
+                let part = |ms: f32, color: u32| {
+                    div()
+                        .h_full()
+                        .bg(rgb(color))
+                        .w(relative((ms / total.max(0.1)).clamp(0., 1.)))
+                };
+                audio = audio
+                    .child(
+                        h_flex()
+                            .items_baseline()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .font_family("Menlo")
+                                    .text_size(px(32.))
+                                    .text_color(rgb(LCD_TEXT))
+                                    .child(format!("{total:.1}")),
+                            )
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .text_color(theme.muted_foreground)
+                                    .child("ms added by the app"),
+                            ),
+                    )
+                    .child(
+                        h_flex()
+                            .h(px(8.))
+                            .w_full()
+                            .rounded_full()
+                            .overflow_hidden()
+                            .bg(theme.muted)
+                            .child(part(input, 0x60a5fa))
+                            .child(part(queue, 0xfbbf24))
+                            .child(part(output, 0x4ade80)),
+                    )
+                    .child(row(
+                        "Input buffer",
+                        format!("{input:.1} ms · {}", m.input_buffer),
+                    ))
+                    .child(row("Queue", format!("{queue:.1} ms")))
+                    .child(row(
+                        "Output buffer",
+                        format!("{output:.1} ms · {}", m.output_buffer),
+                    ))
+                    .child(row("Dropouts", m.shared.dropouts().to_string()))
+                    .child(row("Rates", format!("{} → {} Hz", m.rate, m.output_rate)))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(format!(
+                                "→ {}. The pedal and the output hardware add a few ms more{}.",
+                                m.output_name,
+                                if m.bluetooth {
+                                    "; Bluetooth adds 100+ ms"
+                                } else {
+                                    ""
+                                }
+                            )),
+                    );
+            }
+            None => {
+                audio = audio.child(
+                    div()
+                        .text_sm()
+                        .text_color(theme.muted_foreground)
+                        .child("Turn on Monitor in the toolbar to measure it."),
+                )
+            }
+        }
+        let buffers = h_flex().gap_1().children(monitor::BUFFER_SIZES.map(|n| {
+            Button::new(("buffer", n as usize))
+                .xsmall()
+                .flex_1()
+                .label(n.to_string())
+                .when(n == self.monitor_buffer, |b| b.primary())
+                .on_click(cx.listener(move |this, _, _, cx| this.set_buffer(n, cx)))
+        }));
+        v_flex()
+            .id("advanced")
+            .w(px(280.))
+            .flex_none()
+            .h_full()
+            .overflow_y_scroll()
+            .p_4()
+            .gap_5()
+            .border_l_1()
+            .border_color(theme.border)
+            .bg(theme.sidebar)
+            .child(audio)
             .child(
-                Switch::new("monitor")
-                    .checked(self.monitor.is_some())
-                    .label("Monitor")
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_monitor(cx))),
-            )
-            .child(
-                Switch::new("visuals")
-                    .checked(self.visuals)
-                    .label("Visuals")
-                    .tooltip("Make the window react to the pedal's sound while monitoring")
-                    .on_click(cx.listener(|this, on: &bool, _, cx| {
-                        this.visuals = *on;
-                        this.viz = viz::Viz::default();
-                        cx.notify();
-                    })),
-            )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(output),
-            )
-            .child(div().flex_1())
-            .child(
-                Button::new("gain-down")
-                    .label("−")
-                    .ghost()
-                    .on_click(cx.listener(|this, _, _, cx| this.nudge_gain(-3., cx))),
-            )
-            .child(
-                div()
-                    .w(px(64.))
-                    .text_center()
-                    .text_xs()
-                    .child(format!("{:+.0} dB", self.monitor_gain)),
-            )
-            .child(
-                Button::new("gain-up")
-                    .label("+")
-                    .ghost()
-                    .on_click(cx.listener(|this, _, _, cx| this.nudge_gain(3., cx))),
+                v_flex()
+                    .gap_2()
+                    .child(heading("BUFFER SIZE (FRAMES)"))
+                    .child(buffers)
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child("Smaller is snappier. Go up if Dropouts keeps counting or you hear crackles."),
+                    ),
             )
             .child(
                 v_flex()
-                    .gap_1()
-                    .child(meter_bar("L", self.meter[0]))
-                    .child(meter_bar("R", self.meter[1])),
+                    .gap_2()
+                    .child(heading("GAIN AND LEVEL"))
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .child(Button::new("gain-down").small().label("−").on_click(cx.listener(|this, _, _, cx| this.nudge_gain(-3., cx))))
+                            .child(div().flex_1().text_center().font_family("Menlo").child(format!("{:+.0} dB", self.monitor_gain)))
+                            .child(Button::new("gain-up").small().label("+").on_click(cx.listener(|this, _, _, cx| this.nudge_gain(3., cx)))),
+                    )
+                    .child(meter_bar(Some("L"), self.meter[0], 220.))
+                    .child(meter_bar(Some("R"), self.meter[1], 220.)),
             )
     }
 
@@ -909,41 +1119,13 @@ impl Studio {
             })
             .collect();
         v_flex()
-            .w(px(272.))
+            .w(px(248.))
+            .flex_none()
             .h_full()
+            .pt_3()
             .border_r_1()
             .border_color(theme.border)
             .bg(theme.sidebar)
-            .child(
-                h_flex()
-                    .p_4()
-                    .gap_3()
-                    .child(
-                        div()
-                            .size_9()
-                            .rounded_lg()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .bg(rgb(LCD_BG))
-                            .child(icon("icons/guitar.svg").text_color(rgb(LCD_TEXT))),
-                    )
-                    .child(
-                        v_flex()
-                            .child(
-                                div()
-                                    .text_base()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child("dnafx studio"),
-                            )
-                            .child(div().text_xs().text_color(theme.muted_foreground).child(
-                                match &self.device {
-                                    Some(d) => format!("{} · {}", d.name, d.firmware),
-                                    None => "offline".to_string(),
-                                },
-                            )),
-                    ),
-            )
             .child(
                 div()
                     .px_3()
@@ -962,41 +1144,6 @@ impl Studio {
             .when(!self.setlist.slots.is_empty(), |d| {
                 d.child(self.render_setlist(cx))
             })
-            .child(
-                h_flex()
-                    .p_3()
-                    .gap_2()
-                    .border_t_1()
-                    .border_color(theme.border)
-                    .child(
-                        Button::new("connect")
-                            .small()
-                            .flex_1()
-                            .icon(icon(if self.device.is_some() {
-                                "icons/refresh-cw.svg"
-                            } else {
-                                "icons/usb.svg"
-                            }))
-                            .label(if self.device.is_some() {
-                                "Reload"
-                            } else {
-                                "Connect"
-                            })
-                            .loading(self.busy)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.session = None;
-                                this.connect(cx)
-                            })),
-                    )
-                    .child(
-                        Button::new("open")
-                            .small()
-                            .ghost()
-                            .icon(icon("icons/folder-open.svg"))
-                            .label("Backup")
-                            .on_click(cx.listener(|this, _, _, cx| this.open_backup(cx))),
-                    ),
-            )
     }
 
     fn render_setlist(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -1118,7 +1265,7 @@ impl Studio {
             )
             .child(
                 h_flex()
-                    .gap_2()
+                    .flex_wrap().gap_2()
                     .child(div().w(px(170.)).child(Input::new(&self.name).small()))
                     .child(div().w(px(200.)).child(Select::new(&self.save_target).small().title_prefix("Save to ").menu_max_h(px(320.))))
                     .child(
@@ -1295,7 +1442,11 @@ impl Studio {
                 )
                 .child(cable());
         }
-        row.child(jack("OUT"))
+        div()
+            .id("chain")
+            .w_full()
+            .overflow_x_scroll()
+            .child(row.w_full().pb_2().child(jack("OUT")))
     }
 
     fn render_knob(
@@ -1472,20 +1623,28 @@ impl Render for Studio {
                 .into_any_element(),
             Some(preset) => v_flex()
                 .flex_1()
+                .min_w_0()
                 .h_full()
-                .p_6()
-                .gap_5()
                 .when_some(self.active_viz(), |d, v| {
                     d.bg(hsla(v.hue, 0.7, 0.03 + 0.07 * v.level + 0.05 * v.flash, 1.))
                 })
-                .child(self.render_lcd(&preset, cx))
-                .child(self.render_chain(&preset, cx))
-                .children(self.active_viz().map(|v| viz::spectrum(v.bands, v.hue)))
-                .child(self.render_editor(&preset, cx))
-                .child(div().flex_1())
-                .child(self.render_monitor(cx))
+                .child(
+                    v_flex()
+                        .id("main")
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .p_6()
+                        .gap_5()
+                        .child(self.render_lcd(&preset, cx))
+                        .child(self.render_chain(&preset, cx))
+                        .children(self.active_viz().map(|v| viz::spectrum(v.bands, v.hue)))
+                        .child(self.render_editor(&preset, cx)),
+                )
                 .child(
                     h_flex()
+                        .px_6()
+                        .py_2()
                         .gap_2()
                         .text_xs()
                         .text_color(theme.muted_foreground)
@@ -1501,7 +1660,7 @@ impl Render for Studio {
                 )
                 .into_any_element(),
         };
-        h_flex()
+        v_flex()
             .key_context("Studio")
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, _: &Undo, _, cx| this.undo(cx)))
@@ -1513,8 +1672,15 @@ impl Render for Studio {
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
-            .child(self.render_sidebar(cx))
-            .child(main)
+            .child(self.render_toolbar(cx))
+            .child(
+                h_flex()
+                    .flex_1()
+                    .min_h_0()
+                    .child(self.render_sidebar(cx))
+                    .child(main)
+                    .when(self.advanced, |d| d.child(self.render_advanced(cx))),
+            )
     }
 }
 
@@ -1536,11 +1702,13 @@ fn main() {
         ]);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::centered(None, size(px(1240.), px(820.)), cx)),
+            window_min_size: Some(size(px(760.), px(520.))),
             titlebar: Some(TitlebarOptions {
                 title: Some("dnafx studio".into()),
-                ..Default::default()
+                traffic_light_position: Some(point(px(16.), px((TOOLBAR_HEIGHT - 14.) / 2.))),
+                ..TitleBar::title_bar_options()
             }),
-            ..Default::default()
+            ..TitleBar::window_options()
         };
         let args: Vec<_> = std::env::args_os().skip(1).collect();
         let monitor = args.iter().any(|a| a == "--monitor");

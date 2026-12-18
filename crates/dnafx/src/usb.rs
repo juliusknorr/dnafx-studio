@@ -13,6 +13,8 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub enum Error {
     NotFound,
     Hid(hidapi::HidError),
+    /// The pedal did not answer as expected.
+    Protocol(String),
 }
 
 impl std::fmt::Display for Error {
@@ -20,6 +22,7 @@ impl std::fmt::Display for Error {
         match self {
             Error::NotFound => write!(f, "no DNAfx GiT pedal found on USB"),
             Error::Hid(e) => write!(f, "USB HID error: {e}"),
+            Error::Protocol(e) => write!(f, "{e}"),
         }
     }
 }
@@ -102,6 +105,45 @@ impl Pedal {
     pub fn request(&mut self, msg: &Message, idle: Duration) -> Result<Vec<Decoded>> {
         self.send(msg)?;
         self.collect(idle, |_| {})
+    }
+
+    /// Sends `msg` and waits until the pedal echoes its command and first argument.
+    fn acked(&mut self, msg: &Message, timeout: Duration) -> Result<()> {
+        self.send(msg)?;
+        let start = Instant::now();
+        while start.elapsed() < timeout {
+            if let Some(r) = self.read_report(Duration::from_millis(20))? {
+                self.decoder.push_report(&r);
+                while let Some(Decoded::Message(m) | Decoded::BadCrc(m)) =
+                    self.decoder.next_message()
+                {
+                    if m.cmd == msg.cmd && m.args.first() == msg.args.first() {
+                        return Ok(());
+                    }
+                }
+            }
+        }
+        Err(Error::Protocol(format!(
+            "no answer to step {:?} of command {:02x}",
+            msg.args.first(),
+            msg.cmd
+        )))
+    }
+
+    /// Uploads a custom IR into CAB slot 1..=10 (see [`crate::ir`]), step by step.
+    pub fn upload_ir(&mut self, slot: u8, name: &str, samples: &[i32]) -> Result<()> {
+        let steps =
+            crate::ir::upload(slot, name, samples).map_err(|e| Error::Protocol(e.to_string()))?;
+        for step in &steps {
+            self.acked(step, Duration::from_secs(3))?;
+        }
+        Ok(())
+    }
+
+    /// Clears custom IR CAB slot 1..=10.
+    pub fn delete_ir(&mut self, slot: u8) -> Result<()> {
+        let msg = crate::ir::delete(slot).map_err(|e| Error::Protocol(e.to_string()))?;
+        self.acked(&msg, Duration::from_secs(3))
     }
 }
 

@@ -17,6 +17,9 @@ const USAGE: &str = "usage: dnafx <command>
   live-test                change and restore AMP GAIN live (nothing saved)
   copy <from> <to>         store preset <from> in user slot <to> (151-200), verified
   restore <backup> <slot>  write one slot back from a backup file, verified
+  ir import <1-10> <file.wav> [name]
+                           upload a cabinet IR into a custom CAB slot (512 samples, 44.1 kHz)
+  ir delete <1-10>         clear a custom CAB slot
   diff <a> <b>             compare two presets; each is a slot on the pedal (13),
                            a .phb file or backup.json:13
   raw <cmd> [args]         send a raw request (hex) and print the replies
@@ -203,6 +206,37 @@ fn main() -> Result<()> {
             for (i, name) in Pedal::open()?.read_user_slots()?.iter().enumerate() {
                 println!("{:2} {name}", i + 1);
             }
+        }
+        Some("ir") => {
+            let slot: u8 = args
+                .get(2)
+                .context(USAGE)?
+                .parse()
+                .context("slot must be 1-10")?;
+            let mut pedal = Pedal::open()?;
+            let before = pedal.read_user_slots()?;
+            match args.get(1).map(String::as_str) {
+                Some("import") => {
+                    let file = args.get(3).context(USAGE)?;
+                    let samples = dnafx::ir::from_wav(&std::fs::read(file)?)?;
+                    let name = args.get(4).cloned().unwrap_or_else(|| {
+                        Path::new(file)
+                            .file_stem()
+                            .map_or("IR".into(), |s| s.to_string_lossy().into_owned())
+                    });
+                    pedal.upload_ir(slot, &name, &samples)?;
+                }
+                Some("delete") => pedal.delete_ir(slot)?,
+                _ => bail!(USAGE),
+            }
+            std::thread::sleep(Duration::from_millis(500));
+            let after = pedal.read_user_slots()?;
+            for (i, (a, b)) in before.iter().zip(&after).enumerate() {
+                if a != b {
+                    println!("slot list entry {}: {a} -> {b}", i + 1);
+                }
+            }
+            println!("done");
         }
         Some("backup") => {
             let file = args.get(1).context("file missing")?;

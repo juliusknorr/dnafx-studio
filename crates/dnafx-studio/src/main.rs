@@ -2,6 +2,7 @@ mod history;
 mod knob;
 mod library;
 mod monitor;
+mod pedal;
 mod setlist;
 mod tuner;
 mod viz;
@@ -121,6 +122,8 @@ fn glow(color: Hsla) -> Vec<BoxShadow> {
 }
 
 const TOOLBAR_HEIGHT: f32 = 52.;
+const SIDEBAR_WIDTH: f32 = 248.;
+const ADVANCED_WIDTH: f32 = 280.;
 
 /// Level bar for a peak in dBFS: green, amber above -12, red above -3.
 fn meter_bar(label: Option<&'static str>, db: f32, width: f32) -> impl IntoElement {
@@ -781,7 +784,7 @@ impl Studio {
         }));
         v_flex()
             .id("advanced")
-            .w(px(280.))
+            .w(px(ADVANCED_WIDTH))
             .flex_none()
             .h_full()
             .overflow_y_scroll()
@@ -983,7 +986,16 @@ impl Studio {
         cx: &mut Context<Self>,
         f: impl FnOnce(&mut Block),
     ) {
-        let index = self.block;
+        self.edit_block_at(self.block, key, cx, f);
+    }
+
+    fn edit_block_at(
+        &mut self,
+        index: usize,
+        key: Option<history::Key>,
+        cx: &mut Context<Self>,
+        f: impl FnOnce(&mut Block),
+    ) {
         let Some(before) = self.presets.get(self.selected).cloned() else {
             return;
         };
@@ -1462,7 +1474,7 @@ impl Studio {
             self.render_preset_rows(cx)
         };
         v_flex()
-            .w(px(248.))
+            .w(px(SIDEBAR_WIDTH))
             .flex_none()
             .h_full()
             .pt_3()
@@ -1748,7 +1760,12 @@ impl Studio {
             )
     }
 
-    fn render_chain(&self, preset: &Preset, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_chain(
+        &self,
+        preset: &Preset,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let theme = cx.theme().clone();
         let jack = |label: &'static str| {
             v_flex()
@@ -1770,98 +1787,74 @@ impl Studio {
                 )
         };
         let cable = || div().w_2().flex_none().h(px(2.)).bg(theme.border);
-        let mut row = h_flex().items_center().child(jack("IN")).child(cable());
-        for (i, b) in preset.blocks.iter().enumerate() {
+        let count = preset.blocks.len();
+        let mut pedals = preset.blocks.iter().enumerate().map(|(i, b)| {
             let (def, effect) = b.def(i);
-            let color = led(i);
-            let selected = i == self.block;
-            let changed = self
-                .stored
-                .get(self.selected)
-                .is_some_and(|s| &s.blocks[i] != b);
-            row = row
-                .child(
-                    v_flex()
-                        .id(("block", i))
-                        .flex_1()
-                        .flex_basis(px(0.))
-                        .min_w(px(58.))
-                        .h(px(104.))
-                        .p_2()
-                        .gap_1()
-                        .rounded_lg()
-                        .border_1()
-                        .cursor_pointer()
-                        .border_color(if selected { color } else { theme.border })
-                        .bg(if selected {
-                            color.opacity(0.14)
-                        } else {
-                            theme.secondary
-                        })
-                        .when(!b.on, |d| d.opacity(0.7))
-                        .when_some(self.active_viz().filter(|_| b.on), |d, v| {
-                            // Each block reacts to its own part of the spectrum, left to right.
-                            let band = v.bands[i * viz::BANDS / preset.blocks.len()];
-                            d.border_color(color.opacity(0.4 + 0.6 * band)).shadow(vec![
-                                BoxShadow {
-                                    color: color.opacity(0.2 + 0.6 * band),
-                                    offset: point(px(0.), px(0.)),
-                                    blur_radius: px(4. + 28. * band),
-                                    spread_radius: px(0.),
-                                    inset: false,
-                                },
-                            ])
-                        })
-                        .hover(|d| d.border_color(color.opacity(0.6)))
-                        .child(
-                            h_flex()
-                                .justify_between()
-                                .child(icon(BLOCK_ICONS[i]).small().text_color(if b.on {
-                                    color
-                                } else {
-                                    theme.muted_foreground
-                                }))
-                                .child(
-                                    div()
-                                        .size_2()
-                                        .rounded_full()
-                                        .bg(if b.on { color } else { theme.muted })
-                                        .when(b.on, |d| d.shadow(glow(color))),
-                                ),
-                        )
-                        .child(div().flex_1())
-                        .child(
-                            div()
-                                .text_xs()
-                                .font_weight(FontWeight::BOLD)
-                                .text_color(theme.muted_foreground)
-                                .truncate()
-                                .when(changed, |d| d.text_color(rgb(LCD_TEXT)))
-                                .child(def.name.clone()),
-                        )
-                        .child(
-                            div()
-                                .text_xs()
-                                .truncate()
-                                .text_color(if b.on {
-                                    theme.foreground
-                                } else {
-                                    theme.muted_foreground
-                                })
-                                .child(effect.map_or("?".to_string(), |e| e.name.clone())),
-                        )
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.focus.focus(window, cx);
-                            this.select_block(i, cx)
-                        })),
-                )
-                .child(cable());
-        }
-        div()
-            .id("chain")
+            pedal::simple(
+                pedal::Pedal {
+                    index: i,
+                    color: led(i),
+                    icon: BLOCK_ICONS[i],
+                    kind: def.name.clone().into(),
+                    effect: effect.map_or("?".to_string(), |e| e.name.clone()).into(),
+                    on: b.on,
+                    selected: i == self.block,
+                    changed: self
+                        .stored
+                        .get(self.selected)
+                        .is_some_and(|s| &s.blocks[i] != b),
+                    band: self.active_viz().map(|v| v.bands[i * viz::BANDS / count]),
+                },
+                cx.listener(move |this, _, window, cx| {
+                    this.focus.focus(window, cx);
+                    this.edit_block_at(i, None, cx, |b| b.on = !b.on);
+                }),
+            )
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.focus.focus(window, cx);
+                this.select_block(i, cx)
+            }))
+        });
+        // Jacks and cables take about this much of a row.
+        const OVERHEAD: f32 = 2. * 28. + 10. * 8.;
+        let available = window.viewport_size().width.as_f32()
+            - SIDEBAR_WIDTH
+            - if self.advanced { ADVANCED_WIDTH } else { 0. }
+            - 48.;
+        let per_row = pedal::per_row(count, available, OVERHEAD);
+        let mut first = h_flex()
             .w_full()
-            .overflow_x_scroll()
-            .child(row.w_full().pb_2().child(jack("OUT")))
+            .items_center()
+            .child(jack("IN"))
+            .child(cable());
+        for p in pedals.by_ref().take(per_row) {
+            first = first.child(p).child(cable());
+        }
+        // Scrolls sideways when even a row of 5 does not fit (minimum window, advanced panel open).
+        let chain = div().id("chain").w_full().overflow_x_scroll().pb_2();
+        if per_row == count {
+            return chain.child(first.child(jack("OUT")));
+        }
+        // Second row keeps the pedal width: a jack-wide indent and the OUT jack in the slot of the missing pedal.
+        let mut second = h_flex()
+            .w_full()
+            .items_center()
+            .child(div().w(px(16.)).flex_none())
+            .child(cable());
+        for p in pedals {
+            second = second.child(p).child(cable());
+        }
+        let missing = (2 * per_row - count) as f32;
+        chain.child(
+            v_flex().w_full().gap_3().child(first).child(
+                second.child(
+                    h_flex()
+                        .flex_1()
+                        .min_w(px(missing * pedal::MIN_WIDTH))
+                        .child(jack("OUT")),
+                ),
+            ),
+        )
     }
 
     fn render_knob(
@@ -2093,7 +2086,7 @@ impl Render for Studio {
                         .p_6()
                         .gap_5()
                         .child(self.render_lcd(&preset, cx))
-                        .child(self.render_chain(&preset, cx))
+                        .child(self.render_chain(&preset, window, cx))
                         .children(self.active_viz().map(|v| viz::spectrum(v.bands, v.hue)))
                         .child(self.render_editor(&preset, cx))
                         .children(self.render_changes(&preset, cx)),

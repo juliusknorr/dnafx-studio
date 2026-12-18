@@ -212,20 +212,10 @@ fn main() -> Result<()> {
             let dir = Path::new(args.get(2).context(USAGE)?);
             std::fs::create_dir_all(dir)?;
             for (i, (name, samples)) in Pedal::open()?.read_ir_bank()?.iter().enumerate() {
-                if name == "EMPTY" || samples.iter().all(|&s| s == 0) {
+                if dnafx::ir::is_unused(name, samples) {
                     continue;
                 }
-                let safe: String = name
-                    .chars()
-                    .map(|c| {
-                        if c.is_ascii_alphanumeric() || " -_".contains(c) {
-                            c
-                        } else {
-                            '_'
-                        }
-                    })
-                    .collect();
-                let file = dir.join(format!("cab{:02} {safe}.wav", i + 1));
+                let file = dir.join(dnafx::ir::file_name(i as u8 + 1, name));
                 std::fs::write(&file, dnafx::ir::to_wav(samples))?;
                 println!("{}", file.display());
             }

@@ -304,12 +304,18 @@ pub enum SessionEvent {
 /// A connection kept open on its own thread: requests go in through
 /// [`Session::send`], everything the pedal reports comes out through `on_event`.
 pub struct Session {
-    tx: std::sync::mpsc::Sender<Message>,
+    tx: std::sync::mpsc::Sender<Request>,
+}
+
+/// Work for the session thread, which owns the pedal.
+enum Request {
+    Send(Message),
+    Run(Box<dyn FnOnce(&mut Pedal) + Send>),
 }
 
 impl Session {
     pub fn start(on_event: impl Fn(SessionEvent) + Send + 'static) -> Self {
-        let (tx, rx) = std::sync::mpsc::channel::<Message>();
+        let (tx, rx) = std::sync::mpsc::channel::<Request>();
         std::thread::spawn(move || {
             let run = || -> Result<()> {
                 let mut pedal = Pedal::open()?;
@@ -323,7 +329,8 @@ impl Session {
                 loop {
                     loop {
                         match rx.try_recv() {
-                            Ok(msg) => pedal.send(&msg)?,
+                            Ok(Request::Send(msg)) => pedal.send(&msg)?,
+                            Ok(Request::Run(job)) => job(&mut pedal),
                             Err(std::sync::mpsc::TryRecvError::Empty) => break,
                             Err(std::sync::mpsc::TryRecvError::Disconnected) => return Ok(()),
                         }
@@ -346,7 +353,13 @@ impl Session {
 
     /// Queues a request; false when the connection is gone.
     pub fn send(&self, msg: Message) -> bool {
-        self.tx.send(msg).is_ok()
+        self.tx.send(Request::Send(msg)).is_ok()
+    }
+
+    /// Runs `job` on the session thread with the pedal to itself, e.g. a multi-step IR upload.
+    /// Reports the pedal sends meanwhile go to `job`, not to `on_event`.
+    pub fn run(&self, job: impl FnOnce(&mut Pedal) + Send + 'static) -> bool {
+        self.tx.send(Request::Run(Box::new(job))).is_ok()
     }
 }
 

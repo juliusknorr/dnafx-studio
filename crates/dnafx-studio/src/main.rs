@@ -215,8 +215,7 @@ struct Studio {
     viz: viz::Viz,
     advanced: bool,
     monitor_buffer: u32,
-    /// Sidebar shows the library instead of the pedal's presets.
-    library_tab: bool,
+    tab: Tab,
     library_dir: std::path::PathBuf,
     /// None until the library tab is first opened.
     library: Option<Vec<library::Item>>,
@@ -225,10 +224,22 @@ struct Studio {
     /// Displayed peak per channel in dBFS, with decay.
     meter: [f32; 2],
     tuner: Option<TunerView>,
+    /// Custom CAB IRs (name, samples) per slot; None until the IRs tab is first opened.
+    irs: Option<Vec<(String, Vec<i32>)>>,
+    /// A pedal job (IR read, upload, delete) is running.
+    ir_busy: bool,
     /// Tuner reference pitch in Hz.
     a4: f32,
     /// Index into [`tuner::TUNINGS`].
     tuning: usize,
+}
+
+/// What the sidebar lists.
+#[derive(Clone, Copy, PartialEq)]
+enum Tab {
+    Pedal,
+    Library,
+    Irs,
 }
 
 /// The open tuner: smoothed pitch and what to undo on close.
@@ -306,13 +317,15 @@ impl Studio {
             viz: viz::Viz::default(),
             advanced: false,
             monitor_buffer: 64,
-            library_tab: false,
+            tab: Tab::Pedal,
             library_dir: library::dir(),
             library: None,
             pedal_style: pedal::Style::load(),
             appearance: prefs::Appearance::load(),
             meter: [-60.; 2],
             tuner: None,
+            irs: None,
+            ir_busy: false,
             a4: 440.,
             tuning: 0,
         };
@@ -955,6 +968,10 @@ impl Studio {
                 self.stored = presets.clone();
                 self.presets = presets;
                 self.send(protocol::get_current());
+                self.irs = None;
+                if self.tab == Tab::Irs {
+                    self.refresh_irs(cx);
+                }
             }
             SessionEvent::Failed(e) => {
                 self.busy = false;
@@ -1305,12 +1322,303 @@ impl Studio {
         cx.notify();
     }
 
-    fn show_library(&mut self, show: bool, cx: &mut Context<Self>) {
-        self.library_tab = show;
-        if show && self.library.is_none() {
+    fn show_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
+        self.tab = tab;
+        if tab == Tab::Library && self.library.is_none() {
             self.library = Some(library::scan(&self.library_dir));
         }
+        if tab == Tab::Irs && self.irs.is_none() {
+            self.refresh_irs(cx);
+        }
         cx.notify();
+    }
+
+    // ---- custom IRs ----
+
+    /// Runs `job` on the pedal connection and hands its result to `done` on the UI thread.
+    fn pedal_job<T: Send + 'static>(
+        &mut self,
+        label: &str,
+        job: impl FnOnce(&mut dnafx::usb::Pedal) -> dnafx::usb::Result<T> + Send + 'static,
+        done: impl FnOnce(&mut Self, T, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let (tx, rx) = futures::channel::oneshot::channel();
+        let started = self.session.as_ref().is_some_and(|s| {
+            s.run(move |pedal| {
+                let _ = tx.send(job(pedal));
+            })
+        });
+        if !started {
+            self.status = "Connect the pedal to manage IRs".into();
+            cx.notify();
+            return;
+        }
+        self.ir_busy = true;
+        self.status = label.to_string().into();
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let result = rx.await;
+            let _ = this.update(cx, |this, cx| {
+                this.ir_busy = false;
+                match result {
+                    Ok(Ok(value)) => done(this, value, cx),
+                    Ok(Err(e)) => this.status = format!("Pedal error: {e}").into(),
+                    Err(_) => this.status = "Pedal connection lost".into(),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn refresh_irs(&mut self, cx: &mut Context<Self>) {
+        self.pedal_job(
+            "Reading custom IRs…",
+            |pedal| pedal.read_ir_bank(),
+            |this, bank, _| {
+                this.irs = Some(bank);
+                this.status = "Custom IRs loaded".into();
+            },
+            cx,
+        );
+    }
+
+    fn ir_used(&self, slot: u8) -> Option<String> {
+        let (name, samples) = self.irs.as_ref()?.get(slot as usize - 1)?;
+        (!dnafx::ir::is_unused(name, samples)).then(|| name.clone())
+    }
+
+    /// Asks before replacing or clearing a used slot, then runs `go`.
+    fn confirm_ir(
+        &mut self,
+        slot: u8,
+        verb: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        go: impl FnOnce(&mut Self, &mut Context<Self>) + 'static,
+    ) {
+        let Some(name) = self.ir_used(slot) else {
+            return go(self, cx);
+        };
+        let answer = window.prompt(
+            PromptLevel::Warning,
+            &format!("{verb} \"{name}\" in CAB {slot}?"),
+            Some("Presets that use this slot will sound different."),
+            &[verb, "Cancel"],
+            cx,
+        );
+        cx.spawn(async move |this, cx| {
+            if answer.await == Ok(0) {
+                let _ = this.update(cx, |this, cx| go(this, cx));
+            }
+        })
+        .detach();
+    }
+
+    fn import_ir(
+        &mut self,
+        slot: u8,
+        path: std::path::PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let samples = match std::fs::read(&path)
+            .map_err(|e| e.to_string())
+            .and_then(|b| dnafx::ir::from_wav(&b).map_err(|e| e.to_string()))
+        {
+            Ok(s) => s,
+            Err(e) => {
+                self.status = format!("Can't use {}: {e}", path.display()).into();
+                cx.notify();
+                return;
+            }
+        };
+        let name = path
+            .file_stem()
+            .map_or("IR".into(), |s| s.to_string_lossy().into_owned());
+        self.confirm_ir(slot, "Replace", window, cx, move |this, cx| {
+            this.pedal_job(
+                &format!("Uploading {name} to CAB {slot}…"),
+                move |pedal| {
+                    pedal.upload_ir(slot, &name, &samples)?;
+                    pedal.read_ir_bank()
+                },
+                move |this, bank, _| {
+                    this.irs = Some(bank);
+                    this.status = format!("CAB {slot} updated").into();
+                },
+                cx,
+            )
+        });
+    }
+
+    fn pick_ir(&mut self, slot: u8, cx: &mut Context<Self>) {
+        let paths = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some(format!("Import into CAB {slot}").into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = paths.await else {
+                return;
+            };
+            let Some(path) = paths.first().cloned() else {
+                return;
+            };
+            cx.update(|cx| {
+                let Some(window) = cx.active_window() else {
+                    return;
+                };
+                let _ = window.update(cx, |_, window, cx| {
+                    let _ = this.update(cx, |this, cx| this.import_ir(slot, path, window, cx));
+                });
+            });
+        })
+        .detach();
+    }
+
+    fn delete_ir(&mut self, slot: u8, window: &mut Window, cx: &mut Context<Self>) {
+        self.confirm_ir(slot, "Delete", window, cx, move |this, cx| {
+            this.pedal_job(
+                &format!("Clearing CAB {slot}…"),
+                move |pedal| {
+                    pedal.delete_ir(slot)?;
+                    pedal.read_ir_bank()
+                },
+                move |this, bank, _| {
+                    this.irs = Some(bank);
+                    this.status = format!("CAB {slot} cleared").into();
+                },
+                cx,
+            )
+        });
+    }
+
+    fn export_ir(&mut self, slot: u8, cx: &mut Context<Self>) {
+        let Some((name, samples)) = self
+            .irs
+            .as_ref()
+            .and_then(|b| b.get(slot as usize - 1))
+            .cloned()
+        else {
+            return;
+        };
+        let path =
+            cx.prompt_for_new_path(&self.library_dir, Some(&dnafx::ir::file_name(slot, &name)));
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(path))) = path.await else {
+                return;
+            };
+            let result = std::fs::write(&path, dnafx::ir::to_wav(&samples));
+            let _ = this.update(cx, |this, cx| {
+                this.status = match result {
+                    Ok(()) => format!("Saved {}", path.display()),
+                    Err(e) => format!("Export failed: {e}"),
+                }
+                .into();
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn render_ir_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let theme = cx.theme().clone();
+        if self.session.is_none() {
+            return vec![
+                div()
+                    .p_3()
+                    .text_sm()
+                    .text_color(theme.muted_foreground)
+                    .child("Connect the pedal to manage its custom cabinet IRs.")
+                    .into_any_element(),
+            ];
+        }
+        if self.irs.is_none() {
+            return vec![
+                div()
+                    .p_3()
+                    .text_sm()
+                    .text_color(theme.muted_foreground)
+                    .child(if self.ir_busy {
+                        "Reading…"
+                    } else {
+                        "Couldn't read the IRs. Click the IRs tab to try again."
+                    })
+                    .into_any_element(),
+            ];
+        }
+        dnafx::ir::CAB_SLOTS
+            .map(|slot| {
+                let used = self.ir_used(slot);
+                let busy = self.ir_busy;
+                h_flex()
+                    .id(("ir", slot as usize))
+                    .gap_2()
+                    .px_3()
+                    .py_1p5()
+                    .rounded_md()
+                    .hover(|d| d.bg(theme.secondary_hover))
+                    .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().accent))
+                    .on_drop(cx.listener(move |this, paths: &ExternalPaths, window, cx| {
+                        if let Some(path) = paths.paths().first().cloned() {
+                            this.import_ir(slot, path, window, cx);
+                        }
+                    }))
+                    .child(
+                        div()
+                            .w_7()
+                            .text_xs()
+                            .font_family("Menlo")
+                            .text_color(theme.muted_foreground)
+                            .child(format!("{slot:02}")),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_sm()
+                            .truncate()
+                            .when(used.is_none(), |d| d.text_color(theme.muted_foreground))
+                            .child(used.clone().unwrap_or_else(|| "Empty".into())),
+                    )
+                    .child(
+                        Button::new(("ir-import", slot as usize))
+                            .xsmall()
+                            .ghost()
+                            .disabled(busy)
+                            .icon(icon("icons/upload.svg"))
+                            .tooltip("Import a WAV (or drop one on this row)")
+                            .on_click(cx.listener(move |this, _, _, cx| this.pick_ir(slot, cx))),
+                    )
+                    .when(used.is_some(), |d| {
+                        d.child(
+                            Button::new(("ir-export", slot as usize))
+                                .xsmall()
+                                .ghost()
+                                .icon(icon("icons/download.svg"))
+                                .tooltip("Export as WAV")
+                                .on_click(
+                                    cx.listener(move |this, _, _, cx| this.export_ir(slot, cx)),
+                                ),
+                        )
+                        .child(
+                            Button::new(("ir-delete", slot as usize))
+                                .xsmall()
+                                .ghost()
+                                .disabled(busy)
+                                .icon(icon("icons/x.svg"))
+                                .tooltip("Clear this slot")
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.delete_ir(slot, window, cx)
+                                })),
+                        )
+                    })
+                    .into_any_element()
+            })
+            .collect()
     }
 
     fn choose_library_dir(&mut self, cx: &mut Context<Self>) {
@@ -1333,7 +1641,7 @@ impl Studio {
                 }
                 this.library_dir = dir;
                 this.library = None;
-                this.show_library(true, cx);
+                this.show_tab(Tab::Library, cx);
             });
         })
         .detach();
@@ -1504,14 +1812,18 @@ impl Studio {
             .pb_2()
             .gap_1()
             .child(
-                tab("tab-pedal", "Pedal", !self.library_tab)
-                    .on_click(cx.listener(|this, _, _, cx| this.show_library(false, cx))),
+                tab("tab-pedal", "Pedal", self.tab == Tab::Pedal)
+                    .on_click(cx.listener(|this, _, _, cx| this.show_tab(Tab::Pedal, cx))),
             )
             .child(
-                tab("tab-library", "Library", self.library_tab)
-                    .on_click(cx.listener(|this, _, _, cx| this.show_library(true, cx))),
+                tab("tab-library", "Library", self.tab == Tab::Library)
+                    .on_click(cx.listener(|this, _, _, cx| this.show_tab(Tab::Library, cx))),
+            )
+            .child(
+                tab("tab-irs", "IRs", self.tab == Tab::Irs)
+                    .on_click(cx.listener(|this, _, _, cx| this.show_tab(Tab::Irs, cx))),
             );
-        let library_bar = self.library_tab.then(|| {
+        let library_bar = (self.tab == Tab::Library).then(|| {
             h_flex()
                 .px_3()
                 .pb_2()
@@ -1537,7 +1849,7 @@ impl Studio {
                         .tooltip("Scan the folder again")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.library = None;
-                            this.show_library(true, cx);
+                            this.show_tab(Tab::Library, cx);
                         })),
                 )
                 .child(
@@ -1549,10 +1861,10 @@ impl Studio {
                         .on_click(cx.listener(|this, _, _, cx| this.choose_library_dir(cx))),
                 )
         });
-        let list: Vec<_> = if self.library_tab {
-            self.render_library_rows(cx)
-        } else {
-            self.render_preset_rows(cx)
+        let list: Vec<_> = match self.tab {
+            Tab::Pedal => self.render_preset_rows(cx),
+            Tab::Library => self.render_library_rows(cx),
+            Tab::Irs => self.render_ir_rows(cx),
         };
         v_flex()
             .w(px(SIDEBAR_WIDTH))

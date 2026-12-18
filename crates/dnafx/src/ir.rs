@@ -188,6 +188,26 @@ pub fn to_wav(samples: &[i32]) -> Vec<u8> {
     w
 }
 
+/// A slot from [`crate::usb::Pedal::read_ir_bank`] that holds no IR.
+pub fn is_unused(name: &str, samples: &[i32]) -> bool {
+    name == "EMPTY" || samples.iter().all(|&s| s == 0)
+}
+
+/// File name for exporting CAB `slot`, e.g. "cab03 My Cab.wav".
+pub fn file_name(slot: u8, name: &str) -> String {
+    let safe: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || " -_".contains(c) {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    format!("cab{slot:02} {safe}.wav")
+}
+
 /// Clears custom IR `slot` (1..=10).
 pub fn delete(slot: u8) -> Result<Message, Error> {
     Ok(Message::new(CMD, [0, slot_index(slot)?, 0, 0]))
@@ -207,6 +227,14 @@ mod tests {
                 Message::new(b[0], &b[1..])
             })
             .collect()
+    }
+
+    #[test]
+    fn names_export_files_and_spots_unused_slots() {
+        assert_eq!(file_name(3, "My/Cab:1"), "cab03 My_Cab_1.wav");
+        assert!(is_unused("EMPTY", &[5]));
+        assert!(is_unused("X", &[0; 512]));
+        assert!(!is_unused("X", &[0, 1]));
     }
 
     #[test]

@@ -1,4 +1,5 @@
 mod history;
+mod irsource;
 mod knob;
 mod library;
 mod looks;
@@ -53,6 +54,8 @@ gpui_kit::assets::icon_assets!(
         ListPlus,
         ListMinus,
         Gauge,
+        Play,
+        ExternalLink,
         X
     ]
 );
@@ -228,10 +231,25 @@ struct Studio {
     irs: Option<Vec<(String, Vec<i32>)>>,
     /// A pedal job (IR read, upload, delete) is running.
     ir_busy: bool,
+    /// Downloaded IR files to try, newest pack first.
+    ir_tries: Vec<std::path::PathBuf>,
+    /// The file now in the scratch slot.
+    ir_trying: Option<std::path::PathBuf>,
     /// Tuner reference pitch in Hz.
     a4: f32,
     /// Index into [`tuner::TUNINGS`].
     tuning: usize,
+}
+
+/// Custom IR slot that Try overwrites without asking.
+const SCRATCH_SLOT: u8 = 10;
+/// The CAB block, and its effect id just before custom IR slot 1.
+const CAB_BLOCK: usize = 3;
+const CAB_USER_BASE: u16 = 25;
+
+/// Where unpacked IR archives go.
+fn ir_cache() -> std::path::PathBuf {
+    setlist::home().join("Library/Caches/dnafx-studio/irs")
 }
 
 /// What the sidebar lists.
@@ -326,6 +344,8 @@ impl Studio {
             tuner: None,
             irs: None,
             ir_busy: false,
+            ir_tries: Vec::new(),
+            ir_trying: None,
             a4: 440.,
             tuning: 0,
         };
@@ -1524,7 +1544,301 @@ impl Studio {
         .detach();
     }
 
+    fn get_irs(&mut self, url: &'static str, cx: &mut Context<Self>) {
+        cx.open_url(url);
+        self.status = "Download the pack, then drop it (or its folder) on Try".into();
+        cx.notify();
+    }
+
+    /// Picks IR packs on disk (WAV, archive or folder) to try.
+    fn add_ir_pack(&mut self, cx: &mut Context<Self>) {
+        let paths = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: true,
+            multiple: true,
+            prompt: Some("Add IRs".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = paths.await else {
+                return;
+            };
+            let _ = this.update(cx, |this, cx| this.add_ir_paths(paths, cx));
+        })
+        .detach();
+    }
+
+    /// Adds the WAVs in `paths` (files, archives or folders) to the Try list.
+    fn add_ir_paths(&mut self, paths: Vec<std::path::PathBuf>, cx: &mut Context<Self>) {
+        self.status = "Looking for IRs…".into();
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let found = cx
+                .background_spawn(async move {
+                    paths
+                        .iter()
+                        .map(|p| irsource::wavs_in(p, &ir_cache()))
+                        .collect::<Vec<_>>()
+                })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                let mut added = 0;
+                this.status = "".into();
+                for wavs in found {
+                    match wavs {
+                        Ok(w) => {
+                            added += w.len();
+                            this.ir_tries.splice(0..0, w).for_each(drop);
+                        }
+                        Err(e) => this.status = e.into(),
+                    }
+                }
+                if this.status.is_empty() {
+                    this.status = match added {
+                        0 => "No WAV files found there".into(),
+                        n => format!("{n} IRs ready to try").into(),
+                    };
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Uploads `path` to the scratch slot and switches the selected preset's cab to it, unsaved.
+    fn try_ir(&mut self, path: std::path::PathBuf, cx: &mut Context<Self>) {
+        let samples = match std::fs::read(&path)
+            .map_err(|e| e.to_string())
+            .and_then(|b| dnafx::ir::from_wav(&b).map_err(|e| e.to_string()))
+        {
+            Ok(s) => s,
+            Err(e) => {
+                self.status = format!("Can't use {}: {e}", path.display()).into();
+                cx.notify();
+                return;
+            }
+        };
+        let name = path
+            .file_stem()
+            .map_or("IR".into(), |s| s.to_string_lossy().into_owned());
+        self.pedal_job(
+            &format!("Trying {name}…"),
+            move |pedal| {
+                pedal.upload_ir(SCRATCH_SLOT, &name, &samples)?;
+                pedal.read_ir_bank()
+            },
+            move |this, bank, cx| {
+                this.irs = Some(bank);
+                this.edit_block_at(CAB_BLOCK, None, cx, |b| {
+                    b.on = true;
+                    b.effect = CAB_USER_BASE + SCRATCH_SLOT as u16;
+                });
+                this.status = format!(
+                    "Playing {} from CAB {SCRATCH_SLOT} (preset not saved)",
+                    irsource::label(&path)
+                )
+                .into();
+                this.ir_trying = Some(path);
+            },
+            cx,
+        );
+    }
+
+    /// Imports `path` into the first empty slot other than the scratch slot.
+    fn keep_ir(&mut self, path: std::path::PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        match (1..SCRATCH_SLOT).find(|&s| self.ir_used(s).is_none()) {
+            Some(slot) => self.import_ir(slot, path, window, cx),
+            None => {
+                self.status = "No empty slot: drop the file on a slot above to replace one".into();
+                cx.notify();
+            }
+        }
+    }
+
     fn render_ir_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let theme = cx.theme().clone();
+        let heading = |text: String| {
+            div()
+                .px_3()
+                .pt_4()
+                .pb_1()
+                .text_xs()
+                .font_weight(FontWeight::BOLD)
+                .text_color(theme.muted_foreground)
+                .child(text)
+                .into_any_element()
+        };
+        let mut rows = self.render_ir_slots(cx);
+
+        let mut tries: Vec<AnyElement> = Vec::new();
+        tries.push(
+            h_flex()
+                .pr_2()
+                .child(div().flex_1().child(heading(if self.ir_tries.is_empty() {
+                    "TRY".into()
+                } else {
+                    format!("TRY ({})", self.ir_tries.len())
+                })))
+                .child(
+                    Button::new("ir-add-pack")
+                        .xsmall()
+                        .ghost()
+                        .icon(icon("icons/folder-open.svg"))
+                        .tooltip("Add IRs from a file, archive or folder on this Mac")
+                        .on_click(cx.listener(|this, _, _, cx| this.add_ir_pack(cx))),
+                )
+                .into_any_element(),
+        );
+        if self.ir_tries.is_empty() {
+            tries.push(
+                div()
+                    .px_3()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child("Drop WAVs, a pack folder or a zip here, or pick them with the folder button.")
+                    .into_any_element(),
+            );
+        }
+        const SHOWN: usize = 150;
+        let matches: Vec<_> = self
+            .ir_tries
+            .iter()
+            .filter(|p| {
+                self.filter.is_empty() || irsource::label(p).to_lowercase().contains(&self.filter)
+            })
+            .collect();
+        let busy = self.ir_busy || self.session.is_none();
+        for (n, path) in matches.iter().take(SHOWN).enumerate() {
+            let playing = self.ir_trying.as_ref() == Some(*path);
+            let (try_path, keep_path) = ((*path).clone(), (*path).clone());
+            tries.push(
+                h_flex()
+                    .id(("ir-try-row", n))
+                    .gap_1()
+                    .px_3()
+                    .py_1()
+                    .rounded_md()
+                    .when(playing, |d| {
+                        d.bg(theme.accent).text_color(theme.accent_foreground)
+                    })
+                    .when(!playing, |d| d.hover(|d| d.bg(theme.secondary_hover)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_xs()
+                            .truncate()
+                            .child(irsource::label(path)),
+                    )
+                    .child(
+                        Button::new(("ir-try", n))
+                            .xsmall()
+                            .ghost()
+                            .disabled(busy)
+                            .icon(icon("icons/play.svg"))
+                            .tooltip("Try: load into CAB 10 and use it in this preset (not saved)")
+                            .on_click(
+                                cx.listener(move |this, _, _, cx| {
+                                    this.try_ir(try_path.clone(), cx)
+                                }),
+                            ),
+                    )
+                    .child(
+                        Button::new(("ir-keep", n))
+                            .xsmall()
+                            .ghost()
+                            .disabled(busy)
+                            .icon(icon("icons/save.svg"))
+                            .tooltip("Keep: copy into the first empty slot")
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.keep_ir(keep_path.clone(), window, cx)
+                            })),
+                    )
+                    .into_any_element(),
+            );
+        }
+        if matches.len() > SHOWN {
+            tries.push(
+                div()
+                    .px_3()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(format!(
+                        "{} more, type to filter (e.g. SM57)",
+                        matches.len() - SHOWN
+                    ))
+                    .into_any_element(),
+            );
+        }
+
+        rows.push(
+            v_flex()
+                .id("ir-try")
+                .pb_2()
+                .rounded_md()
+                .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().accent))
+                .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
+                    this.add_ir_paths(paths.paths().to_vec(), cx)
+                }))
+                .children(tries)
+                .into_any_element(),
+        );
+        rows.push(heading("GET FREE IRS".into()));
+        let link_row = |id: (&'static str, usize),
+                        title: String,
+                        detail: String,
+                        url: &'static str,
+                        cx: &mut Context<Self>| {
+            h_flex()
+                .id(id)
+                .gap_2()
+                .px_3()
+                .py_1p5()
+                .rounded_md()
+                .cursor_pointer()
+                .hover(|d| d.bg(theme.secondary_hover))
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .child(div().text_sm().truncate().child(title))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.muted_foreground)
+                                .child(detail),
+                        ),
+                )
+                .child(icon("icons/external-link.svg").xsmall())
+                .on_click(cx.listener(move |this, _, _, cx| this.get_irs(url, cx)))
+                .into_any_element()
+        };
+        for (n, pack) in irsource::RECOMMENDED.iter().enumerate() {
+            rows.push(link_row(
+                ("ir-pack", n),
+                pack.name.into(),
+                format!("{}. {}", pack.cabs, pack.note),
+                pack.url,
+                cx,
+            ));
+        }
+        rows.push(link_row(
+            ("ir-pack", 100),
+            "TONE3000 cab IRs".into(),
+            "Community library, thousands of free cab IRs".into(),
+            irsource::TONE3000_CABS,
+            cx,
+        ));
+        rows.push(link_row(
+            ("ir-pack", 101),
+            "Browse TONE3000".into(),
+            "All IRs: cabs, rooms, acoustic bodies".into(),
+            irsource::TONE3000_IRS,
+            cx,
+        ));
+        rows
+    }
+
+    fn render_ir_slots(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = cx.theme().clone();
         if self.session.is_none() {
             return vec![
@@ -2629,5 +2943,22 @@ impl TunerView {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CAB_BLOCK, CAB_USER_BASE, SCRATCH_SLOT};
+    use dnafx::catalog::catalog;
+
+    #[test]
+    fn try_switches_the_cab_to_the_scratch_slot() {
+        let cab = &catalog().blocks[CAB_BLOCK];
+        assert_eq!(cab.name, "CAB");
+        let user: Vec<u16> = (0..cab.effects.len() as u16)
+            .filter(|&id| cab.effect(id).is_some_and(|e| e.is_user_slot()))
+            .collect();
+        assert_eq!(user.first(), Some(&(CAB_USER_BASE + 1)));
+        assert_eq!(user.last(), Some(&(CAB_USER_BASE + SCRATCH_SLOT as u16)));
     }
 }

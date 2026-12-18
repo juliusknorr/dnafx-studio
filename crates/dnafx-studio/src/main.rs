@@ -495,7 +495,7 @@ impl Studio {
                                 div()
                                     .text_sm()
                                     .text_color(theme.muted_foreground)
-                                    .child("ms added by the app"),
+                                    .child("ms through the Mac"),
                             ),
                     )
                     .child(
@@ -510,12 +510,12 @@ impl Studio {
                             .child(part(output, 0x4ade80)),
                     )
                     .child(row(
-                        "Input buffer",
+                        "Input device",
                         format!("{input:.1} ms · {}", m.input_buffer),
                     ))
                     .child(row("Queue", format!("{queue:.1} ms")))
                     .child(row(
-                        "Output buffer",
+                        "Output device",
                         format!("{output:.1} ms · {}", m.output_buffer),
                     ))
                     .child(row("Dropouts", m.shared.dropouts().to_string()))
@@ -525,7 +525,7 @@ impl Studio {
                             .text_xs()
                             .text_color(theme.muted_foreground)
                             .child(format!(
-                                "→ {}. The pedal and the output hardware add a few ms more{}.",
+                                "→ {}. Device times are what macOS reports, buffer included; the pedal's own processing comes on top{}.",
                                 m.output_name,
                                 if m.bluetooth {
                                     "; Bluetooth adds 100+ ms"

@@ -11,8 +11,7 @@ use std::sync::{Arc, Mutex};
 pub const DEVICE_NAME: &str = "DNAfx GiT Core";
 /// Device buffer sizes offered in the UI, in frames; 64 is ~1.5 ms at 44.1 kHz.
 pub const BUFFER_SIZES: [u32; 4] = [32, 64, 128, 256];
-/// Frames buffered before playback starts, and the most we let pile up before dropping back to it.
-const PRIME_FRAMES: usize = 128;
+/// Hard cap on queued frames; past it we drop back to the target at once.
 const MAX_FRAMES: usize = 512;
 
 type Frame = [f32; 2];
@@ -51,6 +50,9 @@ pub struct Shared {
     scope: Mutex<Scope>,
     backlog: AtomicU32,
     dropouts: AtomicU32,
+    /// Measured device latency (hardware, safety offset and buffer) per direction, in µs.
+    input_latency: AtomicU32,
+    output_latency: AtomicU32,
 }
 
 impl Shared {
@@ -104,8 +106,15 @@ impl Shared {
     }
 }
 
+/// Speed trim that keeps the queue near `target` frames despite the two devices' clocks
+/// drifting apart: positive plays slightly faster. At most 0.5% (about 9 cents), usually far less.
+pub fn drift_trim(avg_backlog: f64, target: f64) -> f64 {
+    ((avg_backlog - target) / target * 0.002).clamp(-0.005, 0.005)
+}
+
 /// Linear-interpolating sample rate converter for stereo frames.
 pub struct Resampler {
+    nominal: f64,
     /// Input frames per output frame.
     ratio: f64,
     pos: f64,
@@ -114,11 +123,17 @@ pub struct Resampler {
 
 impl Resampler {
     pub fn new(input_rate: u32, output_rate: u32) -> Self {
+        let ratio = input_rate as f64 / output_rate as f64;
         Self {
-            ratio: input_rate as f64 / output_rate as f64,
+            nominal: ratio,
+            ratio,
             pos: 1.,
             window: [[0.; 2]; 2],
         }
+    }
+
+    pub fn trim(&mut self, adjust: f64) {
+        self.ratio = self.nominal * (1. + adjust);
     }
 
     /// Next output frame; `pull` supplies input frames, None means underrun (silence).
@@ -148,13 +163,22 @@ pub struct Monitor {
 }
 
 impl Monitor {
-    /// Delay added by this app in ms: input buffer, queue, output buffer.
+    /// End-to-end delay through the Mac in ms: input device, queue, output device. The device
+    /// parts are what Core Audio reports (hardware, safety offset, buffer); before the first
+    /// callbacks they fall back to the buffer sizes.
     pub fn latency_ms(&self) -> [f32; 3] {
         let ms = |frames: u32, rate: u32| frames as f32 * 1000. / rate as f32;
+        let measured = |us: &AtomicU32, fallback: f32| match us.load(Ordering::Relaxed) {
+            0 => fallback,
+            us => us as f32 / 1000.,
+        };
         [
-            ms(self.input_buffer, self.rate),
+            measured(&self.shared.input_latency, ms(self.input_buffer, self.rate)),
             ms(self.shared.backlog(), self.rate),
-            ms(self.output_buffer, self.output_rate),
+            measured(
+                &self.shared.output_latency,
+                ms(self.output_buffer, self.output_rate),
+            ),
         ]
     }
 }
@@ -201,6 +225,10 @@ impl Monitor {
         let in_cfg = small_buffer(input.default_input_config().map_err(err)?, buffer);
         let out_cfg = small_buffer(output.default_output_config().map_err(err)?, buffer);
         let (input_buffer, output_buffer) = (frames(&in_cfg), frames(&out_cfg));
+        // Enough for one input delivery plus one output pull, so neither side waits on the other.
+        let target = (input_buffer
+            + (output_buffer as u64 * in_cfg.sample_rate as u64 / out_cfg.sample_rate as u64)
+                as u32) as usize;
         let (in_ch, out_ch) = (in_cfg.channels as usize, out_cfg.channels as usize);
 
         let shared = Arc::new(Shared::default());
@@ -211,7 +239,10 @@ impl Monitor {
         let input_stream = input
             .build_input_stream::<f32, _, _>(
                 in_cfg,
-                move |data, _| {
+                move |data, info: &cpal::InputCallbackInfo| {
+                    let ts = info.timestamp();
+                    let us = ts.callback.duration_since(ts.capture).as_micros() as u32;
+                    meter.input_latency.store(us, Ordering::Relaxed);
                     // Never block the audio thread: skip the visuals for this buffer if the UI holds the lock.
                     let mut scope = meter.scope.try_lock().ok();
                     for frame in data.chunks(in_ch) {
@@ -234,20 +265,27 @@ impl Monitor {
 
         let mut resampler = Resampler::new(in_cfg.sample_rate, out_cfg.sample_rate);
         let mut primed = false;
+        let mut avg_backlog = target as f64;
         let gain_src = shared.clone();
         let output_stream = output
             .build_output_stream::<f32, _, _>(
                 out_cfg,
-                move |data, _| {
+                move |data, info: &cpal::OutputCallbackInfo| {
+                    let ts = info.timestamp();
+                    let us = ts.playback.duration_since(ts.callback).as_micros() as u32;
+                    gain_src.output_latency.store(us, Ordering::Relaxed);
                     let backlog = rx.occupied_len();
                     if backlog > MAX_FRAMES {
-                        rx.skip(backlog - PRIME_FRAMES);
+                        rx.skip(backlog - target);
+                        avg_backlog = target as f64;
                     }
+                    avg_backlog += (rx.occupied_len() as f64 - avg_backlog) * 0.01;
+                    resampler.trim(drift_trim(avg_backlog, target as f64));
                     gain_src
                         .backlog
                         .store(rx.occupied_len() as u32, Ordering::Relaxed);
                     if !primed {
-                        if rx.occupied_len() < PRIME_FRAMES {
+                        if rx.occupied_len() < target {
                             data.fill(0.);
                             return;
                         }
@@ -319,6 +357,15 @@ mod tests {
     #[test]
     fn upsampling_interpolates() {
         assert_eq!(run(24_000, 48_000, &[2., 4.], 5), [0., 1., 2., 3., 4.]);
+    }
+
+    #[test]
+    fn drift_trim_speeds_up_when_the_queue_grows_and_is_bounded() {
+        assert_eq!(drift_trim(128., 128.), 0.);
+        assert!(drift_trim(256., 128.) > 0.);
+        assert!(drift_trim(64., 128.) < 0.);
+        assert_eq!(drift_trim(1e9, 128.), 0.005);
+        assert_eq!(drift_trim(0., 128.), -0.002);
     }
 
     #[test]

@@ -254,10 +254,10 @@ pub const COMMANDS: &[CommandInfo] = &[
         0xb2,
         "B2",
         "",
-        "",
+        "`32`: 5 × u16",
         Read,
-        Guess,
-        "Probably asks for data, like GET_PRESETS.",
+        Known,
+        "Returns five u16 values (9, 19, 1, 1, 19 on a stock pedal), meaning unknown.",
     ),
     command(
         0xb3,
@@ -323,12 +323,12 @@ pub const COMMANDS: &[CommandInfo] = &[
     command(
         0xc0,
         0xc0,
-        "C0",
+        "GET_IR_BANK",
         "",
-        "",
+        "23 × `39`: index, data",
         Read,
-        Guess,
-        "Probably asks for data.",
+        Verified,
+        "All custom IR data: 10 × 2048 bytes, 10 × 1536 bytes, 2 × 10 names[16], then 6 bytes.",
     ),
     command(
         0xc1,
@@ -345,10 +345,10 @@ pub const COMMANDS: &[CommandInfo] = &[
         0xc2,
         "C2",
         "",
-        "`42`",
-        Read,
-        Guess,
-        "Probably a read.",
+        "",
+        Forbidden,
+        Known,
+        "One of C2, C4 and C5 restarts the pedal; all three are refused.",
     ),
     command(
         0xc3,
@@ -365,20 +365,20 @@ pub const COMMANDS: &[CommandInfo] = &[
         0xc4,
         "C4",
         "",
-        "`44`",
-        Read,
-        Guess,
-        "Probably a read.",
+        "",
+        Forbidden,
+        Known,
+        "One of C2, C4 and C5 restarts the pedal; all three are refused.",
     ),
     command(
         0xc5,
         0xc5,
         "C5",
         "",
-        "`45`",
-        Read,
-        Guess,
-        "Probably a read.",
+        "",
+        Forbidden,
+        Known,
+        "One of C2, C4 and C5 restarts the pedal; all three are refused.",
     ),
 ];
 
@@ -580,7 +580,7 @@ mod tests {
     #[test]
     fn command_table_is_sorted_and_guards_the_dangerous_ones() {
         assert!(COMMANDS.windows(2).all(|w| w[0].last < w[1].cmd));
-        for c in [0x8b, 0xba, 0xbb] {
+        for c in [0x8b, 0xba, 0xbb, 0xc2, 0xc4, 0xc5] {
             assert!(is_forbidden(c), "{c:02x}");
         }
         for c in [0x00, 0x84, 0xa1, 0xb5, 0xc3, 0xa8, 0xff] {

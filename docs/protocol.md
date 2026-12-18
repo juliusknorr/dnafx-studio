@@ -61,7 +61,7 @@ Effect: **Read** only answers, **Live** changes the working state, **Write** sto
 | `a7` | SET_OTG_LEVEL | u16 ≤ 21 |  | Live | Guess | USB audio (OTG) level. |
 | `b0` | GET_CURRENT | 0 | `30`: slot, page, blocks, exp | Read | Verified | The working preset, including unsaved edits. |
 | `b1` | B1 |  |  | Live | Guess | Unknown. |
-| `b2` | B2 |  |  | Read | Guess | Probably asks for data, like GET_PRESETS. |
+| `b2` | B2 |  | `32`: 5 × u16 | Read | Known | Returns five u16 values (9, 19, 1, 1, 19 on a stock pedal), meaning unknown. |
 | `b3` | B3 |  |  | Live | Guess | Unknown, probably expression pedal related. |
 | `b4` | SHOW_PAGE | page, 0 |  | Live | Verified | Pedal screen page; block i is page 6 + i. |
 | `b5` | IR | step, data | `b5` step | Write | Known | Custom IR upload and delete, see `ir.rs`. |
@@ -69,12 +69,12 @@ Effect: **Read** only answers, **Live** changes the working state, **Write** sto
 | `b9` | B9 |  |  | Live | Guess | Unknown. |
 | `ba` | UPDATE |  |  | Forbidden | Known | Starts a firmware update. |
 | `bb` | RESTART |  |  | Forbidden | Known | Restarts the pedal. |
-| `c0` | C0 |  |  | Read | Guess | Probably asks for data. |
+| `c0` | GET_IR_BANK |  | 23 × `39`: index, data | Read | Verified | All custom IR data: 10 × 2048 bytes, 10 × 1536 bytes, 2 × 10 names[16], then 6 bytes. |
 | `c1` | GET_IR_NAMES | 0 or 1 | `41`: 20 × name[16] | Read | Verified | Custom IR slot names. |
-| `c2` | C2 |  | `42` | Read | Guess | Probably a read. |
+| `c2` | C2 |  |  | Forbidden | Known | One of C2, C4 and C5 restarts the pedal; all three are refused. |
 | `c3` | WRITE_PRESET | 159-byte record | `43` | Write | Verified | Store a full preset record; this library refuses P001-P150. |
-| `c4` | C4 |  | `44` | Read | Guess | Probably a read. |
-| `c5` | C5 |  | `45` | Read | Guess | Probably a read. |
+| `c4` | C4 |  |  | Forbidden | Known | One of C2, C4 and C5 restarts the pedal; all three are refused. |
+| `c5` | C5 |  |  | Forbidden | Known | One of C2, C4 and C5 restarts the pedal; all three are refused. |
 
 | Event | Meaning |
 | --- | --- |

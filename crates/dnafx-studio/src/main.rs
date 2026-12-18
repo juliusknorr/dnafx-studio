@@ -123,6 +123,16 @@ fn glow(color: Hsla) -> Vec<BoxShadow> {
 }
 
 const TOOLBAR_HEIGHT: f32 = 52.;
+
+/// LCD amber for the display, edits and readouts, darker on light backgrounds.
+fn amber(theme: &Theme) -> Hsla {
+    rgb(if theme.is_dark() { LCD_TEXT } else { 0xc2410c }).into()
+}
+
+/// LCD backlight: near black when dark, warm cream when light.
+fn lcd_bg(theme: &Theme) -> Hsla {
+    rgb(if theme.is_dark() { LCD_BG } else { 0xfbf1df }).into()
+}
 const SIDEBAR_WIDTH: f32 = 248.;
 const ADVANCED_WIDTH: f32 = 280.;
 
@@ -143,7 +153,7 @@ fn meter_bar(label: Option<&'static str>, db: f32, width: f32) -> impl IntoEleme
                 .w(px(width))
                 .h(px(5.))
                 .rounded_full()
-                .bg(rgb(0x1f2937))
+                .bg(hsla(0., 0., 0.5, 0.25))
                 .child(
                     div()
                         .h_full()
@@ -210,6 +220,7 @@ struct Studio {
     /// None until the library tab is first opened.
     library: Option<Vec<library::Item>>,
     pedal_style: pedal::Style,
+    appearance: prefs::Appearance,
     /// Displayed peak per channel in dBFS, with decay.
     meter: [f32; 2],
     tuner: Option<TunerView>,
@@ -238,6 +249,9 @@ impl Studio {
         let save_target =
             cx.new(|cx| SelectState::new(Vec::<SharedString>::new(), None, window, cx));
         let subs = vec![
+            cx.observe_window_appearance(window, |this, window, cx| {
+                this.apply_appearance(window, cx)
+            }),
             cx.subscribe_in(&search, window, |this, state, event: &InputEvent, _, cx| {
                 if let InputEvent::Change = event {
                     this.filter = state.read(cx).value().to_lowercase();
@@ -295,6 +309,7 @@ impl Studio {
             library_dir: library::dir(),
             library: None,
             pedal_style: pedal::Style::load(),
+            appearance: prefs::Appearance::load(),
             meter: [-60.; 2],
             tuner: None,
             a4: 440.,
@@ -304,8 +319,34 @@ impl Studio {
             Some(path) => this.load_backup(&path),
             None => this.connect(cx),
         }
+        this.apply_appearance(window, cx);
         this.focus.focus(window, cx);
         this
+    }
+
+    fn apply_appearance(&self, window: &mut Window, cx: &mut App) {
+        let mode = match self.appearance {
+            prefs::Appearance::System => window.appearance().into(),
+            prefs::Appearance::Light => ThemeMode::Light,
+            prefs::Appearance::Dark => ThemeMode::Dark,
+        };
+        if cx.theme().mode != mode {
+            Theme::change(mode, Some(window), cx);
+        }
+    }
+
+    fn set_appearance(
+        &mut self,
+        appearance: prefs::Appearance,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.appearance = appearance;
+        if let Err(e) = appearance.save() {
+            self.status = format!("Could not save the appearance: {e}").into();
+        }
+        self.apply_appearance(window, cx);
+        cx.notify();
     }
 
     // ---- monitor ----
@@ -588,8 +629,8 @@ impl Studio {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .bg(rgb(LCD_BG))
-                        .child(icon("icons/guitar.svg").small().text_color(rgb(LCD_TEXT))),
+                        .bg(lcd_bg(&theme))
+                        .child(icon("icons/guitar.svg").small().text_color(amber(&theme))),
                 )
                 .child(
                     v_flex()
@@ -729,7 +770,7 @@ impl Studio {
                                 div()
                                     .font_family("Menlo")
                                     .text_size(px(32.))
-                                    .text_color(rgb(LCD_TEXT))
+                                    .text_color(amber(&theme))
                                     .child(format!("{total:.1}")),
                             )
                             .child(
@@ -804,6 +845,21 @@ impl Studio {
             .border_l_1()
             .border_color(theme.border)
             .bg(theme.sidebar)
+            .child(
+                v_flex()
+                    .gap_2()
+                    .child(heading("APPEARANCE"))
+                    .child(h_flex().gap_1().children(prefs::Appearance::ALL.map(|a| {
+                        Button::new(a.name())
+                            .xsmall()
+                            .flex_1()
+                            .label(a.name())
+                            .when(a == self.appearance, |b| b.primary())
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.set_appearance(a, window, cx)
+                            }))
+                    }))),
+            )
             .child(
                 v_flex()
                     .gap_2()
@@ -1573,7 +1629,7 @@ impl Studio {
                             ),
                     )
                     .when(dirty, |d| {
-                        d.child(div().size_1p5().rounded_full().bg(rgb(LCD_TEXT)))
+                        d.child(div().size_1p5().rounded_full().bg(amber(&theme)))
                     })
                     .when(USER_SLOTS.contains(&p.slot), |d| {
                         d.child(
@@ -1611,7 +1667,7 @@ impl Studio {
                 .text_sm()
                 .cursor_pointer()
                 .when(current == Some(slot), |d| {
-                    d.bg(rgb(LCD_BG)).text_color(rgb(LCD_TEXT))
+                    d.bg(lcd_bg(&theme)).text_color(amber(&theme))
                 })
                 .hover(|d| d.bg(theme.secondary_hover))
                 .child(
@@ -1659,7 +1715,8 @@ impl Studio {
     }
 
     fn render_lcd(&self, preset: &Preset, cx: &mut Context<Self>) -> impl IntoElement {
-        let lcd: Hsla = rgb(LCD_TEXT).into();
+        let theme = cx.theme().clone();
+        let lcd = amber(&theme);
         let dirty = self.stored.get(self.selected) != Some(preset);
         let target = self.save_target_slot(cx);
         let overwrites = target.is_some_and(|t| t != preset.slot);
@@ -1671,7 +1728,7 @@ impl Studio {
             .px_6()
             .py_4()
             .rounded_xl()
-            .bg(rgb(LCD_BG))
+            .bg(lcd_bg(&theme))
             .border_1()
             .border_color(lcd.opacity(0.25 + 0.75 * flash))
             .shadow(vec![BoxShadow {
@@ -1955,7 +2012,7 @@ impl Studio {
                 div()
                     .text_sm()
                     .font_family("Menlo")
-                    .when(changed, |d| d.text_color(rgb(LCD_TEXT)))
+                    .when(changed, |d| d.text_color(amber(&theme)))
                     .child(p.format(raw)),
             )
             .child(
@@ -2111,7 +2168,13 @@ impl Render for Studio {
                 .min_w_0()
                 .h_full()
                 .when_some(self.active_viz(), |d, v| {
-                    d.bg(hsla(v.hue, 0.7, 0.03 + 0.07 * v.level + 0.05 * v.flash, 1.))
+                    let glow = 0.07 * v.level + 0.05 * v.flash;
+                    let l = if theme.is_dark() {
+                        0.03 + glow
+                    } else {
+                        0.98 - glow
+                    };
+                    d.bg(hsla(v.hue, 0.7, l, 1.))
                 })
                 .child(
                     v_flex()

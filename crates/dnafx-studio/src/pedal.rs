@@ -43,16 +43,8 @@ impl Style {
         }
     }
 
-    /// Saved name back to a style; anything unknown is the default.
-    pub fn from_name(name: &str) -> Self {
-        Self::ALL
-            .into_iter()
-            .find(|s| s.name() == name.trim())
-            .unwrap_or_default()
-    }
-
     pub fn load() -> Self {
-        Self::from_name(&crate::prefs::read("pedal-style"))
+        crate::prefs::pick(&Self::ALL, Self::name, &crate::prefs::read("pedal-style"))
     }
 
     pub fn save(self) -> std::io::Result<()> {
@@ -327,22 +319,12 @@ fn mini_knob(fraction: f32) -> impl IntoElement {
 
 #[cfg(test)]
 mod tests {
-    use super::{MIN_WIDTH, Style, per_row};
+    use super::{MIN_WIDTH, per_row};
 
     #[test]
     fn splits_into_two_rows_when_narrow() {
         let one_row = 9. * MIN_WIDTH + 100.;
         assert_eq!(per_row(9, one_row, 100.), 9);
         assert_eq!(per_row(9, one_row - 1., 100.), 5);
-    }
-
-    #[test]
-    fn saved_style_names_load_back() {
-        for s in Style::ALL {
-            assert_eq!(Style::from_name(s.name()), s);
-        }
-        assert_eq!(Style::from_name("Compact\n"), Style::Compact);
-        assert_eq!(Style::from_name("junk"), Style::Simple);
-        assert_eq!(Style::from_name(""), Style::Simple);
     }
 }

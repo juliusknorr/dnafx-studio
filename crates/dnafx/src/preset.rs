@@ -71,6 +71,56 @@ impl Block {
 }
 
 impl Preset {
+    /// What changed from `self` to `newer`, one human readable line per difference,
+    /// e.g. "AMP GAIN: 50 → 40". Parameters of a block whose effect changed are not listed.
+    pub fn diff(&self, newer: &Preset) -> Vec<String> {
+        let mut out = Vec::new();
+        if self.name.trim() != newer.name.trim() {
+            out.push(format!(
+                "Name: {} → {}",
+                self.name.trim(),
+                newer.name.trim()
+            ));
+        }
+        for (i, (a, b)) in self.blocks.iter().zip(&newer.blocks).enumerate() {
+            let (def, ea) = a.def(i);
+            let eb = b.def(i).1;
+            let effect_name =
+                |e: Option<&EffectDef>, id: u16| e.map_or(format!("#{id}"), |e| e.name.clone());
+            if a.on != b.on {
+                let state = |on| if on { "on" } else { "off" };
+                out.push(format!("{}: {} → {}", def.name, state(a.on), state(b.on)));
+            }
+            if a.effect != b.effect {
+                out.push(format!(
+                    "{}: {} → {}",
+                    def.name,
+                    effect_name(ea, a.effect),
+                    effect_name(eb, b.effect)
+                ));
+                continue;
+            }
+            for p in eb.map_or(&[][..], |e| &e.params[..]) {
+                let (x, y) = (a.params[p.slot], b.params[p.slot]);
+                if x != y {
+                    out.push(format!(
+                        "{} {}: {} → {}",
+                        def.name,
+                        p.name,
+                        p.format(x),
+                        p.format(y)
+                    ));
+                }
+            }
+        }
+        for (name, (x, y)) in EXP_NAMES.iter().zip(self.exp.iter().zip(&newer.exp)) {
+            if x != y {
+                out.push(format!("EXP {name}: {x} → {y}"));
+            }
+        }
+        out
+    }
+
     /// An all-off preset, parameters at zero (or their minimum when zero is out of range).
     pub fn empty(slot: u8) -> Self {
         let blocks = catalog()
@@ -250,6 +300,41 @@ mod tests {
             .split_whitespace()
             .map(|h| u8::from_str_radix(h, 16).unwrap())
             .collect()
+    }
+
+    #[test]
+    fn diff_lists_changes_in_plain_words() {
+        let a = Preset::from_bytes(&factory_001()).unwrap();
+        assert!(a.diff(&a).is_empty());
+        let mut b = a.clone();
+        b.name = "Renamed".into();
+        let gain = b.blocks[2]
+            .def(2)
+            .1
+            .unwrap()
+            .params
+            .iter()
+            .find(|p| p.name == "GAIN")
+            .unwrap();
+        let before = gain.format(b.blocks[2].params[gain.slot]);
+        b.blocks[2].params[gain.slot] =
+            gain.to_raw(gain.to_display(b.blocks[2].params[gain.slot]) + 1);
+        b.blocks[8].on = !b.blocks[8].on;
+        b.blocks[6].effect += 1;
+        b.blocks[6].params[0] += 1;
+        let after = gain.format(b.blocks[2].params[gain.slot]);
+        let d = a.diff(&b);
+        assert_eq!(d[0], format!("Name: {} → Renamed", a.name.trim()));
+        assert!(
+            d.contains(&format!("AMP GAIN: {before} → {after}")),
+            "{d:?}"
+        );
+        assert!(d.iter().any(|l| l.starts_with("REVERB: o")), "{d:?}");
+        assert_eq!(
+            d.iter().filter(|l| l.starts_with("MOD")).count(),
+            1,
+            "params of a swapped effect are skipped: {d:?}"
+        );
     }
 
     #[test]

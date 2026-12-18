@@ -3,6 +3,17 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+pub fn home() -> PathBuf {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default()
+}
+
+/// Where the app keeps its own files.
+pub fn config_dir() -> PathBuf {
+    home().join("Library/Application Support/dnafx-studio")
+}
+
 #[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
 pub struct Setlist {
     pub slots: Vec<u8>,
@@ -22,10 +33,7 @@ impl Setlist {
 
     // ponytail: one setlist in a fixed file, add named setlists when someone needs a second one.
     pub fn path() -> PathBuf {
-        std::env::var_os("HOME")
-            .map(PathBuf::from)
-            .unwrap_or_default()
-            .join("Library/Application Support/dnafx-studio/setlist.json")
+        config_dir().join("setlist.json")
     }
 
     pub fn load() -> Self {

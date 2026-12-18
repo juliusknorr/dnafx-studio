@@ -1,5 +1,6 @@
 mod history;
 mod knob;
+mod library;
 mod monitor;
 mod setlist;
 mod viz;
@@ -195,6 +196,11 @@ struct Studio {
     viz: viz::Viz,
     advanced: bool,
     monitor_buffer: u32,
+    /// Sidebar shows the library instead of the pedal's presets.
+    library_tab: bool,
+    library_dir: std::path::PathBuf,
+    /// None until the library tab is first opened.
+    library: Option<Vec<library::Item>>,
     /// Displayed peak per channel in dBFS, with decay.
     meter: [f32; 2],
 }
@@ -263,6 +269,9 @@ impl Studio {
             viz: viz::Viz::default(),
             advanced: false,
             monitor_buffer: 64,
+            library_tab: false,
+            library_dir: library::dir(),
+            library: None,
             meter: [-60.; 2],
         };
         match backup {
@@ -949,18 +958,63 @@ impl Studio {
                     return;
                 };
                 match json.and_then(|j| Preset::from_phb(&j, &base).map_err(|e| e.to_string())) {
-                    Ok(p) => {
-                        this.history().record(None, &base);
-                        for (i, b) in p.blocks.iter().enumerate() {
-                            this.send(protocol::set_block(i, b));
-                        }
-                        this.status = format!("Imported {} (not saved yet)", path.display()).into();
-                        this.presets[this.selected] = p;
-                        this.editor_key = None;
-                    }
+                    Ok(p) => this.load_into_selected(p, &path.display().to_string(), cx),
                     Err(e) => this.status = format!("Import failed: {e}").into(),
                 }
                 cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Puts `preset` into the selected slot as an unsaved, undoable edit and plays it on the pedal.
+    fn load_into_selected(&mut self, mut preset: Preset, label: &str, cx: &mut Context<Self>) {
+        let Some(current) = self.presets.get(self.selected).cloned() else {
+            return;
+        };
+        preset.slot = current.slot;
+        self.history().record(None, &current);
+        for (i, (new, old)) in preset.blocks.iter().zip(&current.blocks).enumerate() {
+            if new != old {
+                self.send(protocol::set_block(i, new));
+            }
+        }
+        self.presets[self.selected] = preset;
+        // None also refreshes the name field.
+        self.editor_key = None;
+        self.status = format!("Loaded {label} into P{:03} (not saved yet)", current.slot).into();
+        cx.notify();
+    }
+
+    fn show_library(&mut self, show: bool, cx: &mut Context<Self>) {
+        self.library_tab = show;
+        if show && self.library.is_none() {
+            self.library = Some(library::scan(&self.library_dir));
+        }
+        cx.notify();
+    }
+
+    fn choose_library_dir(&mut self, cx: &mut Context<Self>) {
+        let paths = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some("Use as library".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = paths.await else {
+                return;
+            };
+            let Some(dir) = paths.first().cloned() else {
+                return;
+            };
+            let _ = this.update(cx, |this, cx| {
+                if let Err(e) = library::set_dir(&dir) {
+                    this.status = format!("Could not remember the folder: {e}").into();
+                }
+                this.library_dir = dir;
+                this.library = None;
+                this.show_library(true, cx);
             });
         })
         .detach();
@@ -1052,10 +1106,168 @@ impl Studio {
 
     // ---- rendering ----
 
+    fn render_library_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let theme = cx.theme().clone();
+        let Some(items) = &self.library else {
+            return Vec::new();
+        };
+        if items.is_empty() {
+            return vec![
+                div()
+                    .p_3()
+                    .text_sm()
+                    .text_color(theme.muted_foreground)
+                    .child("No .phb files here. Export presets or choose another folder.")
+                    .into_any_element(),
+            ];
+        }
+        let current = self.presets.get(self.selected);
+        items
+            .iter()
+            .enumerate()
+            .filter(|(_, it)| {
+                self.filter.is_empty() || it.name.to_lowercase().contains(&self.filter)
+            })
+            .map(|(n, it)| {
+                let amp = it.preset.blocks[2]
+                    .def(2)
+                    .1
+                    .map_or(String::new(), |e| e.name.clone());
+                let loaded = current.is_some_and(|c| c.blocks == it.preset.blocks);
+                h_flex()
+                    .id(("library", n))
+                    .gap_3()
+                    .px_3()
+                    .py_1p5()
+                    .rounded_md()
+                    .cursor_pointer()
+                    .when(loaded, |d| {
+                        d.bg(theme.accent).text_color(theme.accent_foreground)
+                    })
+                    .when(!loaded, |d| d.hover(|d| d.bg(theme.secondary_hover)))
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .overflow_hidden()
+                            .child(div().text_sm().truncate().child(it.name.clone()))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .truncate()
+                                    .text_color(theme.muted_foreground)
+                                    .child(amp),
+                            ),
+                    )
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.focus.focus(window, cx);
+                        if let Some(it) = this.library.as_ref().and_then(|l| l.get(n)) {
+                            let (preset, name) = (it.preset.clone(), it.name.clone());
+                            this.load_into_selected(preset, &name, cx);
+                        }
+                    }))
+                    .into_any_element()
+            })
+            .collect()
+    }
+
     fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
-        let list: Vec<_> = self
-            .presets
+        let tab = |id: &'static str, label: &'static str, active: bool| {
+            Button::new(id)
+                .small()
+                .flex_1()
+                .label(label)
+                .when(active, |b| b.primary())
+                .when(!active, |b| b.ghost())
+        };
+        let tabs = h_flex()
+            .px_3()
+            .pb_2()
+            .gap_1()
+            .child(
+                tab("tab-pedal", "Pedal", !self.library_tab)
+                    .on_click(cx.listener(|this, _, _, cx| this.show_library(false, cx))),
+            )
+            .child(
+                tab("tab-library", "Library", self.library_tab)
+                    .on_click(cx.listener(|this, _, _, cx| this.show_library(true, cx))),
+            );
+        let library_bar = self.library_tab.then(|| {
+            h_flex()
+                .px_3()
+                .pb_2()
+                .gap_1()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_xs()
+                        .truncate()
+                        .text_color(theme.muted_foreground)
+                        .child(
+                            self.library_dir
+                                .file_name()
+                                .map_or(String::new(), |n| n.to_string_lossy().into_owned()),
+                        ),
+                )
+                .child(
+                    Button::new("library-rescan")
+                        .xsmall()
+                        .ghost()
+                        .icon(icon("icons/refresh-cw.svg"))
+                        .tooltip("Scan the folder again")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.library = None;
+                            this.show_library(true, cx);
+                        })),
+                )
+                .child(
+                    Button::new("library-dir")
+                        .xsmall()
+                        .ghost()
+                        .icon(icon("icons/folder-open.svg"))
+                        .tooltip("Choose the library folder")
+                        .on_click(cx.listener(|this, _, _, cx| this.choose_library_dir(cx))),
+                )
+        });
+        let list: Vec<_> = if self.library_tab {
+            self.render_library_rows(cx)
+        } else {
+            self.render_preset_rows(cx)
+        };
+        v_flex()
+            .w(px(248.))
+            .flex_none()
+            .h_full()
+            .pt_3()
+            .border_r_1()
+            .border_color(theme.border)
+            .bg(theme.sidebar)
+            .child(tabs)
+            .children(library_bar)
+            .child(
+                div()
+                    .px_3()
+                    .pb_2()
+                    .child(Input::new(&self.search).small().cleanable(true)),
+            )
+            .child(
+                div()
+                    .id("preset-list")
+                    .flex_1()
+                    .overflow_y_scroll()
+                    .px_2()
+                    .pb_2()
+                    .children(list),
+            )
+            .when(!self.setlist.slots.is_empty(), |d| {
+                d.child(self.render_setlist(cx))
+            })
+    }
+
+    fn render_preset_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let theme = cx.theme().clone();
+        self.presets
             .iter()
             .enumerate()
             .filter(|(_, p)| self.filter.is_empty() || p.name.to_lowercase().contains(&self.filter))
@@ -1116,34 +1328,9 @@ impl Studio {
                         this.focus.focus(window, cx);
                         this.select_preset(i, cx)
                     }))
+                    .into_any_element()
             })
-            .collect();
-        v_flex()
-            .w(px(248.))
-            .flex_none()
-            .h_full()
-            .pt_3()
-            .border_r_1()
-            .border_color(theme.border)
-            .bg(theme.sidebar)
-            .child(
-                div()
-                    .px_3()
-                    .pb_2()
-                    .child(Input::new(&self.search).small().cleanable(true)),
-            )
-            .child(
-                div()
-                    .id("preset-list")
-                    .flex_1()
-                    .overflow_y_scroll()
-                    .px_2()
-                    .pb_2()
-                    .children(list),
-            )
-            .when(!self.setlist.slots.is_empty(), |d| {
-                d.child(self.render_setlist(cx))
-            })
+            .collect()
     }
 
     fn render_setlist(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -1525,6 +1712,47 @@ impl Studio {
             .into_any_element()
     }
 
+    /// What differs from the stored preset, when anything does.
+    fn render_changes(&self, preset: &Preset, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        const SHOWN: usize = 12;
+        let theme = cx.theme().clone();
+        let lines = self.stored.get(self.selected)?.diff(preset);
+        if lines.is_empty() {
+            return None;
+        }
+        let more = lines.len().saturating_sub(SHOWN);
+        Some(
+            v_flex()
+                .gap_1()
+                .px_5()
+                .py_4()
+                .rounded_xl()
+                .border_1()
+                .border_color(Hsla::from(rgb(LCD_TEXT)).opacity(0.3))
+                .child(
+                    div()
+                        .text_xs()
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(LCD_TEXT))
+                        .child(format!("CHANGES SINCE SAVED ({})", lines.len())),
+                )
+                .children(
+                    lines
+                        .into_iter()
+                        .take(SHOWN)
+                        .map(|l| div().text_sm().font_family("Menlo").child(l)),
+                )
+                .when(more > 0, |d| {
+                    d.child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(format!("and {more} more")),
+                    )
+                }),
+        )
+    }
+
     fn render_editor(&self, preset: &Preset, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
         let block = &preset.blocks[self.block];
@@ -1641,7 +1869,8 @@ impl Render for Studio {
                         .child(self.render_lcd(&preset, cx))
                         .child(self.render_chain(&preset, cx))
                         .children(self.active_viz().map(|v| viz::spectrum(v.bands, v.hue)))
-                        .child(self.render_editor(&preset, cx)),
+                        .child(self.render_editor(&preset, cx))
+                        .children(self.render_changes(&preset, cx)),
                 )
                 .child(
                     h_flex()

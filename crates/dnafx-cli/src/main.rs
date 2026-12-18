@@ -17,6 +17,8 @@ const USAGE: &str = "usage: dnafx <command>
   live-test                change and restore AMP GAIN live (nothing saved)
   copy <from> <to>         store preset <from> in user slot <to> (151-200), verified
   restore <backup> <slot>  write one slot back from a backup file, verified
+  diff <a> <b>             compare two presets; each is a slot on the pedal (13),
+                           a .phb file or backup.json:13
   raw <cmd> [args]         send a raw request (hex) and print the replies
   listen                   print everything the pedal sends";
 
@@ -132,6 +134,28 @@ fn write_verified(pedal: &mut Pedal, preset: &Preset) -> Result<()> {
         preset.slot, preset.name
     );
     Ok(())
+}
+
+/// A preset from a slot on the pedal ("13"), a .phb file or "backup.json:13".
+fn load_preset(spec: &str, pedal: &mut Option<Pedal>) -> Result<Preset> {
+    if let Ok(slot) = spec.parse::<u8>() {
+        if pedal.is_none() {
+            *pedal = Some(Pedal::open()?);
+        }
+        return read_slot(pedal.as_mut().expect("opened above"), slot);
+    }
+    if let Some((file, slot)) = spec.rsplit_once(':')
+        && let Ok(slot) = slot.parse::<u8>()
+    {
+        let doc = serde_json::from_str(&std::fs::read_to_string(file)?)?;
+        return dnafx::backup::presets(&doc)
+            .map_err(anyhow::Error::msg)?
+            .into_iter()
+            .find(|p| p.slot == slot)
+            .with_context(|| format!("P{slot:03} not in {file}"));
+    }
+    let phb = serde_json::from_str(&std::fs::read_to_string(spec)?)?;
+    Ok(Preset::from_phb(&phb, &Preset::empty(0))?)
 }
 
 fn main() -> Result<()> {
@@ -269,6 +293,18 @@ fn main() -> Result<()> {
             let mut pedal = Pedal::open()?;
             pedal.identify()?;
             write_verified(&mut pedal, &p)?;
+        }
+        Some("diff") => {
+            let [a, b] = [1, 2].map(|i| args.get(i).context(USAGE));
+            let mut pedal = None;
+            let (a, b) = (load_preset(a?, &mut pedal)?, load_preset(b?, &mut pedal)?);
+            let lines = a.diff(&b);
+            if lines.is_empty() {
+                println!("same sound");
+            }
+            for line in lines {
+                println!("{line}");
+            }
         }
         Some("raw") => {
             let cmd = parse_hex(args.get(1).context("cmd missing")?)?[0];

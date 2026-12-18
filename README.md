@@ -12,7 +12,7 @@ Not affiliated with or endorsed by the pedal's manufacturer or vendor. Use at yo
 | Backup (raw) and export (official `.phb`) | works |
 | Show preset blocks with named parameters | works |
 | Switch active preset | works |
-| Desktop app: preset search, signal chain, effect picker, rotary knobs, rename, Save to any user slot, .phb import/export, offline backups, USB audio monitor with level meter, undo/redo with a diff against the stored preset, setlist, audio-reactive visuals | works |
+| Desktop app: preset search, signal chain, effect picker, rotary knobs, rename, Save to any user slot, .phb import/export, offline backups, USB audio monitor with level meter, undo/redo with a diff against the stored preset, setlist, audio-reactive visuals, .phb library with a changes list | works |
 | Live block edits (verified on a Core), pedal knob changes shown in the app | works / testing |
 | Save to user presets (P151-P200, factory slots refused) | implemented, testing |
 | Custom IR upload | not yet |
@@ -66,6 +66,8 @@ cargo run -p dnafx-studio -- --monitor         # start with the USB audio monito
 ```
 
 macOS app with icon: `crates/dnafx-studio/macos/bundle.sh` builds `target/release/dnafx studio.app` (needs `rsvg-convert` from librsvg); drag it to Applications.
+
+Library: the sidebar's Library tab lists every .phb file in a folder (default `~/Documents/dnafx-backups`, change it with the folder button). Clicking one loads it into the selected slot as an unsaved edit you can undo; a Changes card lists what differs from the stored preset. From the CLI, `dnafx diff 13 lead.phb` (or `backup.json:13`) prints the same comparison.
 
 Keys: ⌘Z / ⇧⌘Z undo and redo live edits, ↑ ↓ step through presets, ← → (or a page-turner foot switch sending PageUp/PageDown) step through the setlist. Changed knobs and blocks are highlighted against what the pedal has stored. The setlist lives in `~/Library/Application Support/dnafx-studio/setlist.json`.
 

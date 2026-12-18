@@ -3,6 +3,7 @@ mod knob;
 mod library;
 mod monitor;
 mod pedal;
+mod prefs;
 mod setlist;
 mod tuner;
 mod viz;
@@ -208,6 +209,7 @@ struct Studio {
     library_dir: std::path::PathBuf,
     /// None until the library tab is first opened.
     library: Option<Vec<library::Item>>,
+    pedal_style: pedal::Style,
     /// Displayed peak per channel in dBFS, with decay.
     meter: [f32; 2],
     tuner: Option<TunerView>,
@@ -292,6 +294,7 @@ impl Studio {
             library_tab: false,
             library_dir: library::dir(),
             library: None,
+            pedal_style: pedal::Style::load(),
             meter: [-60.; 2],
             tuner: None,
             a4: 440.,
@@ -549,6 +552,14 @@ impl Studio {
         cx.notify();
     }
 
+    fn set_pedal_style(&mut self, style: pedal::Style, cx: &mut Context<Self>) {
+        self.pedal_style = style;
+        if let Err(e) = style.save() {
+            self.status = format!("Could not save the pedal style: {e}").into();
+        }
+        cx.notify();
+    }
+
     fn set_buffer(&mut self, frames: u32, cx: &mut Context<Self>) {
         self.monitor_buffer = frames;
         if self.monitor.is_some() {
@@ -793,6 +804,19 @@ impl Studio {
             .border_l_1()
             .border_color(theme.border)
             .bg(theme.sidebar)
+            .child(
+                v_flex()
+                    .gap_2()
+                    .child(heading("PEDAL STYLE"))
+                    .child(h_flex().gap_1().children(pedal::Style::ALL.map(|style| {
+                        Button::new(style.name())
+                            .xsmall()
+                            .flex_1()
+                            .label(style.name())
+                            .when(style == self.pedal_style, |b| b.primary())
+                            .on_click(cx.listener(move |this, _, _, cx| this.set_pedal_style(style, cx)))
+                    }))),
+            )
             .child(audio)
             .child(
                 v_flex()
@@ -1790,30 +1814,43 @@ impl Studio {
         let count = preset.blocks.len();
         let mut pedals = preset.blocks.iter().enumerate().map(|(i, b)| {
             let (def, effect) = b.def(i);
-            pedal::simple(
-                pedal::Pedal {
-                    index: i,
-                    color: led(i),
-                    icon: BLOCK_ICONS[i],
-                    kind: def.name.clone().into(),
-                    effect: effect.map_or("?".to_string(), |e| e.name.clone()).into(),
-                    on: b.on,
-                    selected: i == self.block,
-                    changed: self
-                        .stored
-                        .get(self.selected)
-                        .is_some_and(|s| &s.blocks[i] != b),
-                    band: self.active_viz().map(|v| v.bands[i * viz::BANDS / count]),
-                },
-                cx.listener(move |this, _, window, cx| {
+            self.pedal_style
+                .render(
+                    pedal::Pedal {
+                        index: i,
+                        color: led(i),
+                        icon: BLOCK_ICONS[i],
+                        kind: def.name.clone().into(),
+                        effect: effect.map_or("?".to_string(), |e| e.name.clone()).into(),
+                        on: b.on,
+                        selected: i == self.block,
+                        changed: self
+                            .stored
+                            .get(self.selected)
+                            .is_some_and(|s| &s.blocks[i] != b),
+                        band: self.active_viz().map(|v| v.bands[i * viz::BANDS / count]),
+                        knobs: effect
+                            .filter(|_| self.pedal_style == pedal::Style::Compact)
+                            .map_or(Vec::new(), |e| {
+                                e.params
+                                    .iter()
+                                    .take(3)
+                                    .map(|p| {
+                                        let short: String = p.name.chars().take(4).collect();
+                                        (short.to_uppercase().into(), p.fraction(b.params[p.slot]))
+                                    })
+                                    .collect()
+                            }),
+                    },
+                    cx.listener(move |this, _, window, cx| {
+                        this.focus.focus(window, cx);
+                        this.edit_block_at(i, None, cx, |b| b.on = !b.on);
+                    }),
+                )
+                .on_click(cx.listener(move |this, _, window, cx| {
                     this.focus.focus(window, cx);
-                    this.edit_block_at(i, None, cx, |b| b.on = !b.on);
-                }),
-            )
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.focus.focus(window, cx);
-                this.select_block(i, cx)
-            }))
+                    this.select_block(i, cx)
+                }))
         });
         // Jacks and cables take about this much of a row.
         const OVERHEAD: f32 = 2. * 28. + 10. * 8.;
@@ -1866,8 +1903,7 @@ impl Studio {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let theme = cx.theme().clone();
-        let value = p.to_display(raw);
-        let fraction = (value - p.min) as f32 / (p.max - p.min).max(1) as f32;
+        let fraction = p.fraction(raw);
         let slot = p.slot;
         let span = (p.max - p.min) as f32;
         v_flex()

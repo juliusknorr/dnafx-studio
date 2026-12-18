@@ -58,6 +58,11 @@ impl ParamDef {
         (value.clamp(self.min, self.max) - self.offset()) as u16
     }
 
+    /// Position in the range, 0.0 at min to 1.0 at max.
+    pub fn fraction(&self, raw: u16) -> f32 {
+        (self.to_display(raw) - self.min) as f32 / (self.max - self.min).max(1) as f32
+    }
+
     /// Human readable value, e.g. "-4", "600 ms", "U87", "+1.5".
     pub fn format(&self, raw: u16) -> String {
         let v = self.to_display(raw);
@@ -126,5 +131,8 @@ mod tests {
         assert_eq!(eq.to_display(16), 0);
         assert_eq!(eq.to_raw(-16), 0);
         assert_eq!(eq.to_raw(99), 32);
+        assert_eq!(eq.fraction(0), 0.);
+        assert_eq!(eq.fraction(16), 0.5);
+        assert_eq!(eq.fraction(32), 1.);
     }
 }

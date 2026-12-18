@@ -4,8 +4,8 @@ use gpui_kit::*;
 use std::f32::consts::PI;
 
 pub const SIZE: f32 = 64.;
-const START: f32 = 0.75 * PI; // 7:30 position
-const SWEEP: f32 = 1.5 * PI; // to 4:30
+pub const START: f32 = 0.75 * PI; // 7:30 position
+pub const SWEEP: f32 = 1.5 * PI; // to 4:30
 
 /// Drag payload; the knob's parameter slot.
 #[derive(Clone, Copy)]

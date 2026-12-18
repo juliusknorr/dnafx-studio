@@ -99,23 +99,36 @@ fn read_wav(bytes: &[u8]) -> Result<(Vec<f64>, u32), Error> {
 
 /// The pedal's 512 samples (24 bit, 44.1 kHz) from a WAV file. Other rates are resampled
 /// linearly, longer IRs are cut, shorter ones padded with silence.
-// ponytail: linear resampling; a 48 kHz IR loses a little top end, add a windowed sinc if that is audible.
 pub fn from_wav(bytes: &[u8]) -> Result<Vec<i32>, Error> {
-    let (x, rate) = read_wav(bytes)?;
-    if rate == 0 || x.is_empty() {
+    Ok(resample_wav(bytes, RATE, LEN)?
+        .into_iter()
+        .map(|v| (v * 8_388_608.).round().clamp(-8_388_608., 8_388_607.) as i32)
+        .collect())
+}
+
+/// The first channel of a WAV file as `len` samples (-1.0..1.0) at `rate` Hz.
+// ponytail: linear resampling; a 48 kHz IR loses a little top end, add a windowed sinc if that is audible.
+pub fn resample_wav(bytes: &[u8], rate: u32, len: usize) -> Result<Vec<f64>, Error> {
+    let (x, source_rate) = read_wav(bytes)?;
+    if source_rate == 0 || rate == 0 || x.is_empty() {
         return Err(Error::Wav("no audio".into()));
     }
-    let step = rate as f64 / RATE as f64;
-    Ok((0..LEN)
+    let step = source_rate as f64 / rate as f64;
+    Ok((0..len)
         .map(|n| {
             let pos = n as f64 * step;
             let (i, t) = (pos as usize, pos.fract());
             let a = x.get(i).copied().unwrap_or(0.);
             let b = x.get(i + 1).copied().unwrap_or(0.);
-            let v = a + (b - a) * t;
-            (v * 8_388_608.).round().clamp(-8_388_608., 8_388_607.) as i32
+            a + (b - a) * t
         })
         .collect())
+}
+
+/// Length of the audio in a WAV file at `rate` Hz, in samples.
+pub fn wav_len(bytes: &[u8], rate: u32) -> Result<usize, Error> {
+    let (x, source_rate) = read_wav(bytes)?;
+    Ok((x.len() as u64 * rate as u64 / source_rate.max(1) as u64) as usize)
 }
 
 fn slot_index(slot: u8) -> Result<u8, Error> {
@@ -269,6 +282,11 @@ mod tests {
         }
         let s = from_wav(&wav).unwrap();
         assert_eq!(s.len(), LEN);
+        // Any rate and length, as the Mac amp loads cabs: 4 frames at 48 kHz are 8 at 96 kHz.
+        assert_eq!(wav_len(&wav, 96_000).unwrap(), 8);
+        let up = resample_wav(&wav, 96_000, 3).unwrap();
+        assert_eq!(up.len(), 3);
+        assert!((up[1] - 0.375).abs() < 1e-6, "{up:?}");
         assert_eq!(s[0], 4_194_304);
         // Output frame 1 sits at input position 48000/44100 = 1.088: between 0.25 and 0.
         let expected = (0.25 * (1. - 48_000. / 44_100. + 1.) * 8_388_608f64).round() as i32;

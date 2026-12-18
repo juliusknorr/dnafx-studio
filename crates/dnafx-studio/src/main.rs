@@ -3,6 +3,7 @@ mod irsource;
 mod knob;
 mod library;
 mod looks;
+mod macamp;
 mod monitor;
 mod pedal;
 mod prefs;
@@ -235,6 +236,12 @@ struct Studio {
     ir_tries: Vec<std::path::PathBuf>,
     /// The file now in the scratch slot.
     ir_trying: Option<std::path::PathBuf>,
+    /// Mac amp (NAM) shared with the monitor's audio thread.
+    rig: std::sync::Arc<macamp::Rig>,
+    nam_models: Vec<std::path::PathBuf>,
+    nam: Option<NamInfo>,
+    nam_cab: Option<std::path::PathBuf>,
+    nam_gains: [f32; 2],
     /// Tuner reference pitch in Hz.
     a4: f32,
     /// Index into [`tuner::TUNINGS`].
@@ -258,6 +265,16 @@ enum Tab {
     Pedal,
     Library,
     Irs,
+    Amp,
+}
+
+/// The model running in the Mac amp.
+struct NamInfo {
+    path: std::path::PathBuf,
+    name: String,
+    detail: String,
+    rate: f64,
+    includes_cab: bool,
 }
 
 /// The open tuner: smoothed pitch and what to undo on close.
@@ -346,6 +363,11 @@ impl Studio {
             ir_busy: false,
             ir_tries: Vec::new(),
             ir_trying: None,
+            rig: Default::default(),
+            nam_models: Vec::new(),
+            nam: None,
+            nam_cab: None,
+            nam_gains: [0., 0.],
             a4: 440.,
             tuning: 0,
         };
@@ -386,14 +408,21 @@ impl Studio {
     // ---- monitor ----
 
     fn toggle_monitor(&mut self, cx: &mut Context<Self>) {
-        if self.monitor.take().is_some() {
+        if self.monitor.is_some() {
+            if self.rig.is_on() {
+                self.set_mac_amp(false, cx);
+            }
+            self.monitor = None;
             self._meter_task = None;
             self.meter = [-60.; 2];
             cx.notify();
             return;
         }
-        match monitor::Monitor::start(self.monitor_gain, self.monitor_buffer) {
-            Ok(m) => self.monitor = Some(m),
+        match monitor::Monitor::start(self.monitor_gain, self.monitor_buffer, self.rig.clone()) {
+            Ok(m) => {
+                self.monitor = Some(m);
+                self.apply_cab(cx);
+            }
             Err(e) => {
                 self.status = e.into();
                 cx.notify();
@@ -1002,8 +1031,18 @@ impl Studio {
             SessionEvent::Pedal(Event::Current(current)) => {
                 if let Some(i) = self.index_of(current.slot) {
                     self.selected = i;
-                    self.presets[i].blocks = current.blocks;
+                    let mac_amp = self.rig.is_on();
+                    let ours = &self.presets[i].blocks;
+                    self.presets[i].blocks = current
+                        .blocks
+                        .into_iter()
+                        .enumerate()
+                        .map(|(b, block)| from_pedal(b, block, &ours[b], mac_amp))
+                        .collect();
                     self.presets[i].exp = current.exp;
+                }
+                if self.rig.is_on() {
+                    self.bypass_pedal_amp(cx);
                 }
             }
             SessionEvent::Pedal(Event::PresetSelected(slot)) => {
@@ -1011,10 +1050,14 @@ impl Studio {
                     self.revert(self.selected);
                     self.selected = i;
                 }
+                if self.rig.is_on() {
+                    self.bypass_pedal_amp(cx);
+                }
             }
             SessionEvent::Pedal(Event::BlockChanged { index, block }) => {
+                let mac_amp = self.rig.is_on();
                 if let Some(p) = self.presets.get_mut(self.selected) {
-                    p.blocks[index] = block;
+                    p.blocks[index] = from_pedal(index, block, &p.blocks[index], mac_amp);
                     self.block = index;
                 }
             }
@@ -1121,7 +1164,7 @@ impl Studio {
         f(&mut block);
         if block != before.blocks[index] {
             self.history().record(key, &before);
-            self.send(protocol::set_block(index, &block));
+            self.send_block(index, &block);
             self.presets[self.selected].blocks[index] = block;
             cx.notify();
         }
@@ -1146,7 +1189,7 @@ impl Studio {
         preset.name = current.name.clone();
         for (i, (new, old)) in preset.blocks.iter().zip(&current.blocks).enumerate() {
             if new != old {
-                self.send(protocol::set_block(i, new));
+                self.send_block(i, new);
             }
         }
         self.presets[self.selected] = preset;
@@ -1332,7 +1375,7 @@ impl Studio {
         self.history().record(None, &current);
         for (i, (new, old)) in preset.blocks.iter().zip(&current.blocks).enumerate() {
             if new != old {
-                self.send(protocol::set_block(i, new));
+                self.send_block(i, new);
             }
         }
         self.presets[self.selected] = preset;
@@ -1548,6 +1591,458 @@ impl Studio {
         cx.open_url(url);
         self.status = "Download the pack, then drop it (or its folder) on Try".into();
         cx.notify();
+    }
+
+    // ---- Mac amp (NAM) ----
+
+    /// Turns the Mac amp on or off. On starts the monitor and turns the pedal's AMP and CAB
+    /// off live; off sends them back as the app shows them.
+    fn set_mac_amp(&mut self, on: bool, cx: &mut Context<Self>) {
+        if on && self.monitor.is_none() {
+            self.toggle_monitor(cx);
+            if self.monitor.is_none() {
+                return;
+            }
+        }
+        self.rig.on.store(on, std::sync::atomic::Ordering::Relaxed);
+        if on {
+            self.bypass_pedal_amp(cx);
+            self.status = match (&self.nam, &self.monitor) {
+                (None, _) => "Mac amp on: pick a model below".into(),
+                (Some(n), Some(m)) if n.rate as u32 != m.output_rate => format!(
+                    "{} expects {:.0} kHz but the output runs at {:.1} kHz: it will sound a bit off. Set the output to {:.0} kHz in Audio MIDI Setup",
+                    n.name,
+                    n.rate / 1000.,
+                    m.output_rate as f32 / 1000.,
+                    n.rate / 1000.
+                )
+                .into(),
+                (Some(n), _) => format!("Mac amp: {}", n.name).into(),
+            };
+        } else {
+            self.bypass_pedal_amp(cx);
+            self.status = "Mac amp off, the pedal's AMP and CAB are back".into();
+        }
+        cx.notify();
+    }
+
+    /// Sends the AMP and CAB blocks again, off while the Mac amp is on, also after preset changes.
+    fn bypass_pedal_amp(&mut self, cx: &mut Context<Self>) {
+        let Some(p) = self.presets.get(self.selected).cloned() else {
+            return;
+        };
+        for i in [macamp::PEDAL_AMP_BLOCK, CAB_BLOCK] {
+            self.send_block(i, &p.blocks[i]);
+        }
+        cx.notify();
+    }
+
+    /// Sends a block live. The Mac amp's bypass is applied only here, never to the preset,
+    /// so saving, undo and the diff against the stored preset don't see it.
+    fn send_block(&self, index: usize, block: &Block) {
+        self.send(protocol::set_block(
+            index,
+            &live_block(index, block, self.rig.is_on()),
+        ));
+    }
+
+    fn add_nam_paths(&mut self, paths: Vec<std::path::PathBuf>, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            let found = cx
+                .background_spawn(async move {
+                    paths
+                        .iter()
+                        .map(|p| irsource::files_in(p, &ir_cache(), "nam"))
+                        .collect::<Vec<_>>()
+                })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                let before = this.nam_models.len();
+                for f in found {
+                    match f {
+                        Ok(models) => this.nam_models.extend(models),
+                        Err(e) => this.status = e.into(),
+                    }
+                }
+                this.nam_models.sort();
+                this.nam_models.dedup();
+                this.status = match this.nam_models.len() - before {
+                    0 => "No .nam models found there".into(),
+                    n => format!("{n} models added").into(),
+                };
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn pick_nam(&mut self, cx: &mut Context<Self>) {
+        let paths = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: true,
+            multiple: true,
+            prompt: Some("Add models".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = paths.await else {
+                return;
+            };
+            let _ = this.update(cx, |this, cx| this.add_nam_paths(paths, cx));
+        })
+        .detach();
+    }
+
+    /// Loads a model off the UI thread and swaps it into the running amp.
+    fn load_nam(&mut self, path: std::path::PathBuf, cx: &mut Context<Self>) {
+        self.status = "Loading model…".into();
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let p = path.clone();
+            let loaded = cx
+                .background_spawn(async move { macamp::load_model(&p) })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                match loaded {
+                    Ok(l) => {
+                        let old = {
+                            let mut amp = this.rig.amp.lock().unwrap_or_else(|e| e.into_inner());
+                            amp.trim = l.trim;
+                            amp.model.replace(l.model)
+                        };
+                        drop(old);
+                        this.status = format!("Mac amp: {}", l.name).into();
+                        this.nam = Some(NamInfo {
+                            path,
+                            name: l.name,
+                            detail: l.detail,
+                            rate: l.rate,
+                            includes_cab: l.includes_cab,
+                        });
+                        this.apply_cab(cx);
+                        this.set_mac_amp(true, cx);
+                    }
+                    Err(e) => this.status = format!("Can't load model: {e}").into(),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Puts the chosen cab IR into the amp, or none when the model already has a cab.
+    fn apply_cab(&mut self, cx: &mut Context<Self>) {
+        let rate = self.monitor.as_ref().map_or(48_000, |m| m.output_rate);
+        let skip = self.nam.as_ref().is_some_and(|n| n.includes_cab);
+        let cab = match (&self.nam_cab, skip) {
+            (Some(path), false) => match macamp::load_cab(path, rate) {
+                Ok(fir) => Some(fir),
+                Err(e) => {
+                    self.status = format!("Can't use cab: {e}").into();
+                    None
+                }
+            },
+            _ => None,
+        };
+        let old = {
+            let mut amp = self.rig.amp.lock().unwrap_or_else(|e| e.into_inner());
+            std::mem::replace(&mut amp.cab, cab)
+        };
+        drop(old);
+        cx.notify();
+    }
+
+    fn set_nam_cab(&mut self, path: Option<std::path::PathBuf>, cx: &mut Context<Self>) {
+        self.nam_cab = path;
+        self.apply_cab(cx);
+    }
+
+    fn pick_nam_cab(&mut self, cx: &mut Context<Self>) {
+        let paths = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Use as cab".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = paths.await else {
+                return;
+            };
+            let _ = this.update(cx, |this, cx| this.set_nam_cab(paths.first().cloned(), cx));
+        })
+        .detach();
+    }
+
+    fn nudge_nam_gain(&mut self, which: usize, db: f32, cx: &mut Context<Self>) {
+        self.nam_gains[which] = (self.nam_gains[which] + db).clamp(-24., 24.);
+        self.rig.set_gains_db(self.nam_gains[0], self.nam_gains[1]);
+        cx.notify();
+    }
+
+    fn render_amp_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let theme = cx.theme().clone();
+        let muted = theme.muted_foreground;
+        let heading = |text: String| {
+            div()
+                .px_3()
+                .pt_4()
+                .pb_1()
+                .text_xs()
+                .font_weight(FontWeight::BOLD)
+                .text_color(muted)
+                .child(text)
+                .into_any_element()
+        };
+        let mut rows = vec![
+            div()
+                .px_3()
+                .pb_2()
+                .child(
+                    Switch::new("mac-amp")
+                        .checked(self.rig.is_on())
+                        .label("Use Mac amp")
+                        .tooltip(
+                            "Play a NAM model on this Mac; turns the pedal's AMP and CAB off live",
+                        )
+                        .on_click(cx.listener(|this, on: &bool, _, cx| this.set_mac_amp(*on, cx))),
+                )
+                .into_any_element(),
+        ];
+        rows.push(
+            v_flex()
+                .mx_2()
+                .p_3()
+                .gap_1()
+                .rounded_md()
+                .bg(rgb(LCD_BG))
+                .text_color(rgb(LCD_TEXT))
+                .child(
+                    div().text_sm().truncate().child(
+                        self.nam
+                            .as_ref()
+                            .map_or("No model".to_string(), |n| n.name.clone()),
+                    ),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .truncate()
+                        .text_color(muted)
+                        .child(match &self.nam {
+                            Some(n) => format!(
+                                "{}{}{:.0} kHz{}",
+                                n.detail,
+                                if n.detail.is_empty() { "" } else { " · " },
+                                n.rate / 1000.,
+                                if n.includes_cab {
+                                    " · cab included"
+                                } else {
+                                    ""
+                                }
+                            ),
+                            None => "Add .nam files below and click one".into(),
+                        }),
+                )
+                .into_any_element(),
+        );
+        let gain_row = |label: &'static str, which: usize, cx: &mut Context<Self>| {
+            h_flex()
+                .px_3()
+                .py_1()
+                .gap_2()
+                .items_center()
+                .child(div().w_16().text_xs().text_color(muted).child(label))
+                .child(
+                    Button::new(("nam-gain-down", which))
+                        .xsmall()
+                        .label("−")
+                        .on_click(
+                            cx.listener(move |this, _, _, cx| this.nudge_nam_gain(which, -3., cx)),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .text_center()
+                        .text_sm()
+                        .child(format!("{:+.0} dB", self.nam_gains[which])),
+                )
+                .child(
+                    Button::new(("nam-gain-up", which))
+                        .xsmall()
+                        .label("+")
+                        .on_click(
+                            cx.listener(move |this, _, _, cx| this.nudge_nam_gain(which, 3., cx)),
+                        ),
+                )
+                .into_any_element()
+        };
+        rows.push(heading("LEVELS".into()));
+        rows.push(gain_row("Input", 0, cx));
+        rows.push(gain_row("Output", 1, cx));
+
+        rows.push(heading("CAB".into()));
+        let cab_skipped = self.nam.as_ref().is_some_and(|n| n.includes_cab);
+        rows.push(
+            h_flex()
+                .id("nam-cab")
+                .mx_2()
+                .px_1()
+                .py_1()
+                .gap_1()
+                .rounded_md()
+                .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().accent))
+                .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
+                    this.set_nam_cab(paths.paths().first().cloned(), cx)
+                }))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .px_1()
+                        .text_xs()
+                        .truncate()
+                        .when(self.nam_cab.is_none() || cab_skipped, |d| {
+                            d.text_color(muted)
+                        })
+                        .child(match (&self.nam_cab, cab_skipped) {
+                            (_, true) => "Model includes a cab".to_string(),
+                            (Some(p), false) => irsource::label(p),
+                            (None, false) => "No cab: drop an IR WAV here".into(),
+                        }),
+                )
+                .child(
+                    Button::new("nam-cab-pick")
+                        .xsmall()
+                        .ghost()
+                        .icon(icon("icons/folder-open.svg"))
+                        .tooltip("Pick a cab IR WAV")
+                        .on_click(cx.listener(|this, _, _, cx| this.pick_nam_cab(cx))),
+                )
+                .when(self.nam_cab.is_some(), |d| {
+                    d.child(
+                        Button::new("nam-cab-clear")
+                            .xsmall()
+                            .ghost()
+                            .icon(icon("icons/x.svg"))
+                            .tooltip("No cab")
+                            .on_click(cx.listener(|this, _, _, cx| this.set_nam_cab(None, cx))),
+                    )
+                })
+                .into_any_element(),
+        );
+        if self.nam_cab.is_none() {
+            let tries: Vec<_> = self.ir_tries.iter().take(1).cloned().collect();
+            for path in tries {
+                rows.push(
+                    div()
+                        .px_3()
+                        .text_xs()
+                        .text_color(muted)
+                        .child(format!(
+                            "Tip: IR WAVs from the IRs tab work here, e.g. {}",
+                            irsource::label(&path)
+                        ))
+                        .into_any_element(),
+                );
+            }
+        }
+
+        let mut models: Vec<AnyElement> = vec![
+            h_flex()
+                .pr_2()
+                .child(
+                    div()
+                        .flex_1()
+                        .child(heading(format!("MODELS ({})", self.nam_models.len()))),
+                )
+                .child(
+                    Button::new("nam-add")
+                        .xsmall()
+                        .ghost()
+                        .icon(icon("icons/folder-open.svg"))
+                        .tooltip("Add .nam files, folders or archives")
+                        .on_click(cx.listener(|this, _, _, cx| this.pick_nam(cx))),
+                )
+                .into_any_element(),
+        ];
+        if self.nam_models.is_empty() {
+            models.push(
+                div()
+                    .px_3()
+                    .text_xs()
+                    .text_color(muted)
+                    .child("Drop .nam files, a folder or a zip here.")
+                    .into_any_element(),
+            );
+        }
+        for (n, path) in self
+            .nam_models
+            .iter()
+            .filter(|p| {
+                self.filter.is_empty() || irsource::label(p).to_lowercase().contains(&self.filter)
+            })
+            .take(200)
+            .enumerate()
+        {
+            let active = self.nam.as_ref().is_some_and(|m| &m.path == path);
+            let p = path.clone();
+            models.push(
+                div()
+                    .id(("nam-model", n))
+                    .px_3()
+                    .py_1()
+                    .rounded_md()
+                    .cursor_pointer()
+                    .text_xs()
+                    .truncate()
+                    .when(active, |d| {
+                        d.bg(theme.accent).text_color(theme.accent_foreground)
+                    })
+                    .when(!active, |d| d.hover(|d| d.bg(theme.secondary_hover)))
+                    .child(irsource::label(path))
+                    .on_click(cx.listener(move |this, _, _, cx| this.load_nam(p.clone(), cx)))
+                    .into_any_element(),
+            );
+        }
+        rows.push(
+            v_flex()
+                .id("nam-models")
+                .pb_2()
+                .rounded_md()
+                .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().accent))
+                .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
+                    this.add_nam_paths(paths.paths().to_vec(), cx)
+                }))
+                .children(models)
+                .into_any_element(),
+        );
+        rows.push(heading("GET MODELS".into()));
+        rows.push(
+            h_flex()
+                .id("nam-tone3000")
+                .gap_2()
+                .px_3()
+                .py_1p5()
+                .rounded_md()
+                .cursor_pointer()
+                .hover(|d| d.bg(theme.secondary_hover))
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .child(div().text_sm().child("TONE3000 amp models"))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(muted)
+                                .child("Free NAM captures of real amps"),
+                        ),
+                )
+                .child(icon("icons/external-link.svg").xsmall())
+                .on_click(|_, _, cx| cx.open_url(macamp::TONE3000_AMPS))
+                .into_any_element(),
+        );
+        rows
     }
 
     /// Picks IR packs on disk (WAV, archive or folder) to try.
@@ -2136,6 +2631,10 @@ impl Studio {
             .child(
                 tab("tab-irs", "IRs", self.tab == Tab::Irs)
                     .on_click(cx.listener(|this, _, _, cx| this.show_tab(Tab::Irs, cx))),
+            )
+            .child(
+                tab("tab-amp", "Amp", self.tab == Tab::Amp)
+                    .on_click(cx.listener(|this, _, _, cx| this.show_tab(Tab::Amp, cx))),
             );
         let library_bar = (self.tab == Tab::Library).then(|| {
             h_flex()
@@ -2179,6 +2678,7 @@ impl Studio {
             Tab::Pedal => self.render_preset_rows(cx),
             Tab::Library => self.render_library_rows(cx),
             Tab::Irs => self.render_ir_rows(cx),
+            Tab::Amp => self.render_amp_rows(cx),
         };
         v_flex()
             .w(px(SIDEBAR_WIDTH))
@@ -2946,10 +3446,51 @@ impl TunerView {
     }
 }
 
+/// What the pedal gets for a block: AMP and CAB off while the Mac amp plays instead.
+fn live_block(index: usize, block: &Block, mac_amp: bool) -> Block {
+    let mut live = block.clone();
+    if mac_amp && [macamp::PEDAL_AMP_BLOCK, CAB_BLOCK].contains(&index) {
+        live.on = false;
+    }
+    live
+}
+
+/// A block the pedal reports, taken into the app's preset: while the Mac amp plays, AMP and
+/// CAB are off only on the pedal, so their on/off stays what the app has.
+fn from_pedal(index: usize, mut block: Block, ours: &Block, mac_amp: bool) -> Block {
+    if mac_amp && [macamp::PEDAL_AMP_BLOCK, CAB_BLOCK].contains(&index) {
+        block.on = ours.on;
+    }
+    block
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{CAB_BLOCK, CAB_USER_BASE, SCRATCH_SLOT};
+    use super::{Block, CAB_BLOCK, CAB_USER_BASE, SCRATCH_SLOT, from_pedal, live_block, macamp};
     use dnafx::catalog::catalog;
+
+    #[test]
+    fn mac_amp_bypasses_only_amp_and_cab_on_the_wire() {
+        let on = Block {
+            on: true,
+            effect: 1,
+            params: vec![],
+        };
+        assert!(!live_block(macamp::PEDAL_AMP_BLOCK, &on, true).on);
+        assert!(!live_block(CAB_BLOCK, &on, true).on);
+        assert!(live_block(CAB_BLOCK, &on, false).on);
+        assert!(live_block(0, &on, true).on);
+
+        // The pedal's echo of the bypass doesn't reach the preset.
+        let echo = live_block(CAB_BLOCK, &on, true);
+        assert_eq!(from_pedal(CAB_BLOCK, echo.clone(), &on, true), on);
+        assert!(!from_pedal(CAB_BLOCK, echo, &on, false).on);
+        let off = Block {
+            on: false,
+            ..on.clone()
+        };
+        assert!(!from_pedal(0, off, &on, true).on);
+    }
 
     #[test]
     fn try_switches_the_cab_to_the_scratch_slot() {

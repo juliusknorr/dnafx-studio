@@ -52,6 +52,11 @@ fn is_archive(p: &Path) -> bool {
 /// The WAV files an entry holds: itself, the files in a folder, or the contents of an
 /// archive (zip, rar, 7z), unpacked into `cache` with the system's `tar`.
 pub fn wavs_in(entry: &Path, cache: &Path) -> Result<Vec<PathBuf>, String> {
+    files_in(entry, cache, "wav")
+}
+
+/// Like [`wavs_in`], for files ending in `ext`.
+pub fn files_in(entry: &Path, cache: &Path, ext: &str) -> Result<Vec<PathBuf>, String> {
     if is_archive(entry) {
         let stem = entry.file_stem().unwrap_or_default();
         let dest = cache.join(stem);
@@ -66,18 +71,18 @@ pub fn wavs_in(entry: &Path, cache: &Path) -> Result<Vec<PathBuf>, String> {
         if !status.success() {
             return Err(format!("could not unpack {}", entry.display()));
         }
-        return Ok(wavs_in_dir(&dest));
+        return Ok(files_in_dir(&dest, ext));
     }
     if entry.is_dir() {
-        return Ok(wavs_in_dir(entry));
+        return Ok(files_in_dir(entry, ext));
     }
-    Ok(has_ext(entry, "wav")
+    Ok(has_ext(entry, ext)
         .then(|| entry.to_path_buf())
         .into_iter()
         .collect())
 }
 
-fn wavs_in_dir(dir: &Path) -> Vec<PathBuf> {
+fn files_in_dir(dir: &Path, ext: &str) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let mut stack = vec![(dir.to_path_buf(), 0)];
     while let Some((d, depth)) = stack.pop() {
@@ -94,7 +99,7 @@ fn wavs_in_dir(dir: &Path) -> Vec<PathBuf> {
             }
             if p.is_dir() && depth < 6 {
                 stack.push((p, depth + 1));
-            } else if has_ext(&p, "wav") {
+            } else if has_ext(&p, ext) {
                 out.push(p);
             }
         }
@@ -114,7 +119,7 @@ pub fn label(path: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{label, wavs_in};
+    use super::{files_in, label, wavs_in};
 
     #[test]
     fn finds_wavs_in_files_folders_and_zips() {
@@ -126,6 +131,7 @@ mod tests {
         std::fs::write(pack.join("Mesa 4x12/SM57.wav"), b"x").unwrap();
         std::fs::write(pack.join("Mesa 4x12/.hidden/x.wav"), b"x").unwrap();
         std::fs::write(pack.join("Mesa 4x12/readme.txt"), b"x").unwrap();
+        std::fs::write(pack.join("Mesa 4x12/JCM800.nam"), b"x").unwrap();
         let zip = downloads.join("pack.zip");
         let ok = std::process::Command::new("/usr/bin/ditto")
             .args(["-c", "-k"])
@@ -147,6 +153,8 @@ mod tests {
             1
         );
         assert_eq!(wavs_in(&pack, &cache).unwrap().len(), 1);
+        let nams = files_in(&pack, &cache, "nam").unwrap();
+        assert_eq!(nams.len(), 1, "{nams:?}");
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

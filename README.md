@@ -12,10 +12,9 @@ Not affiliated with or endorsed by the pedal's manufacturer or vendor. Use at yo
 | Backup (raw) and export (official `.phb`) | works |
 | Show preset blocks with named parameters | works |
 | Switch active preset | works |
-| Desktop app: preset search, signal chain, effect picker, rotary knobs, rename, Save to any user slot, .phb import/export, offline backups, USB audio monitor with level meter, undo/redo with a diff against the stored preset, setlist, audio-reactive visuals, .phb library with a changes list, tuner on the USB audio, custom IR manager (import by file or drop, export, delete, try packs live, links to free IR packs) | works |
+| Desktop app: preset search, signal chain, effect picker, rotary knobs, rename, Save to any user slot, .phb import/export, offline backups, USB audio monitor with level meter, undo/redo with a diff against the stored preset, setlist, audio-reactive visuals, .phb library with a changes list, tuner on the USB audio, custom IR manager (import by file or drop, export, delete, try packs live, links to free IR packs), Mac amp running NAM models with a cab IR | works |
 | Live block edits (verified on a Core), pedal knob changes shown in the app | works / testing |
 | Save to user presets (P151-P200, factory slots refused) | implemented, testing |
-| Custom IR upload | not yet |
 | Looper | not possible over USB |
 
 ## Crates
@@ -68,6 +67,8 @@ Keys: ⌘Z / ⇧⌘Z undo and redo live edits, ↑ ↓ step through presets, ←
 Monitor: connect the pedal's OTG USB port too (it shows up as a USB audio device, 44.1 kHz stereo) and turn on Monitor at the bottom of the window. The pedal's processed sound plays on the Mac's current output, with a gain control and an L/R peak meter of the pedal's level. Set the OTG level on the pedal above 0, or the stream is silent. The Visuals switch makes the window react to the sound: an oscilloscope in the display, a spectrum strip under the chain, blocks that glow with their part of the spectrum, a drifting background tint and a flash on hard hits. Bluetooth outputs add noticeable latency; macOS may ask for microphone access the first time.
 
 Tuner: the gauge button or ⌘T opens a tuner on the same USB audio, with the nearest string for five tunings and an adjustable A4. It mutes the Mac output while open, and opens and closes by itself when the pedal's own tuner turns on and off.
+
+Mac amp: the Amp tab runs a [NAM](https://www.neuralampmodeler.com/) amp model (`.nam`, drop or pick files; free captures on [TONE3000](https://www.tone3000.com/search?gear=amp&format=nam)) and an optional cab IR on the monitor's audio, with input and output gain. While it is on, the pedal's own AMP and CAB blocks are bypassed so the rest of its chain still runs. The pedal sends no dry signal over USB, so the model gets the pedal's processed sound with those blocks off.
 
 ## Capturing the official editor's traffic
 

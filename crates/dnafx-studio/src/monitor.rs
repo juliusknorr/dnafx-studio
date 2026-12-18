@@ -204,7 +204,7 @@ fn err(e: impl std::fmt::Display) -> String {
 }
 
 impl Monitor {
-    pub fn start(gain_db: f32, buffer: u32) -> Result<Self, String> {
+    pub fn start(gain_db: f32, buffer: u32, rig: Arc<crate::macamp::Rig>) -> Result<Self, String> {
         let host = cpal::default_host();
         let input = host
             .input_devices()
@@ -267,6 +267,8 @@ impl Monitor {
         let mut primed = false;
         let mut avg_backlog = target as f64;
         let gain_src = shared.clone();
+        // Room for any callback size macOS hands out, so the audio thread never allocates.
+        let mut mono: Vec<f32> = Vec::with_capacity(16_384);
         let output_stream = output
             .build_output_stream::<f32, _, _>(
                 out_cfg,
@@ -293,14 +295,30 @@ impl Monitor {
                     }
                     let gain = gain_src.gain();
                     let mut dry = false;
-                    for out in data.chunks_mut(out_ch) {
-                        let f = resampler.next(|| {
+                    let mut next = || {
+                        resampler.next(|| {
                             let f = rx.try_pop();
                             dry |= f.is_none();
                             f
-                        });
-                        for (i, s) in out.iter_mut().enumerate() {
-                            *s = (f[i.min(1)] * gain).clamp(-1., 1.);
+                        })
+                    };
+                    let frames = data.len() / out_ch;
+                    if rig.is_on() && frames <= mono.capacity() {
+                        mono.clear();
+                        mono.extend((0..frames).map(|_| {
+                            let f = next();
+                            (f[0] + f[1]) * 0.5
+                        }));
+                        rig.process(&mut mono);
+                        for (out, x) in data.chunks_mut(out_ch).zip(&mono) {
+                            out.fill((x * gain).clamp(-1., 1.));
+                        }
+                    } else {
+                        for out in data.chunks_mut(out_ch) {
+                            let f = next();
+                            for (i, s) in out.iter_mut().enumerate() {
+                                *s = (f[i.min(1)] * gain).clamp(-1., 1.);
+                            }
                         }
                     }
                     if dry {

@@ -13,3 +13,4 @@ futures = { version = "0.3", default-features = false, features = ["std"] }
 cpal = "0.18"
 ringbuf = "0.6"
 serde = { workspace = true, features = ["derive"] }
+nam-rs = "0.5"

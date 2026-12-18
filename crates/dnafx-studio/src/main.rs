@@ -1542,9 +1542,17 @@ fn main() {
             }),
             ..Default::default()
         };
-        let backup = std::env::args_os().nth(1).map(Into::into);
-        gpui_kit::open_window(options, cx, |window, cx| {
-            cx.new(|cx| Studio::new(backup, window, cx))
+        let args: Vec<_> = std::env::args_os().skip(1).collect();
+        let monitor = args.iter().any(|a| a == "--monitor");
+        let backup = args.into_iter().find(|a| a != "--monitor").map(Into::into);
+        gpui_kit::open_window(options, cx, move |window, cx| {
+            cx.new(|cx| {
+                let mut studio = Studio::new(backup, window, cx);
+                if monitor {
+                    studio.toggle_monitor(cx);
+                }
+                studio
+            })
         })
         .detach_and_log_err(cx);
     });

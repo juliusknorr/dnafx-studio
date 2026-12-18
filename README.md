@@ -62,6 +62,7 @@ What this project adds: a native desktop app (Rust, GPUI), a typed protocol libr
 ```sh
 cargo run -p dnafx-studio                      # connects to the pedal
 cargo run -p dnafx-studio -- backup.json       # offline, from a `dnafx backup` file
+cargo run -p dnafx-studio -- --monitor         # start with the USB audio monitor on
 ```
 
 Keys: ⌘Z / ⇧⌘Z undo and redo live edits, ↑ ↓ step through presets, ← → (or a page-turner foot switch sending PageUp/PageDown) step through the setlist. Changed knobs and blocks are highlighted against what the pedal has stored. The setlist lives in `~/Library/Application Support/dnafx-studio/setlist.json`.

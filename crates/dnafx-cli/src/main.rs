@@ -20,6 +20,7 @@ const USAGE: &str = "usage: dnafx <command>
   ir import <1-10> <file.wav> [name]
                            upload a cabinet IR into a custom CAB slot (512 samples, 44.1 kHz)
   ir delete <1-10>         clear a custom CAB slot
+  ir export <dir>          save every used custom CAB slot as a 24-bit WAV
   diff <a> <b>             compare two presets; each is a slot on the pedal (13),
                            a .phb file or backup.json:13
   raw <cmd> [args]         send a raw request (hex) and print the replies
@@ -205,6 +206,28 @@ fn main() -> Result<()> {
         Some("slots") => {
             for (i, name) in Pedal::open()?.read_user_slots()?.iter().enumerate() {
                 println!("{:2} {name}", i + 1);
+            }
+        }
+        Some("ir") if args.get(1).map(String::as_str) == Some("export") => {
+            let dir = Path::new(args.get(2).context(USAGE)?);
+            std::fs::create_dir_all(dir)?;
+            for (i, (name, samples)) in Pedal::open()?.read_ir_bank()?.iter().enumerate() {
+                if name == "EMPTY" || samples.iter().all(|&s| s == 0) {
+                    continue;
+                }
+                let safe: String = name
+                    .chars()
+                    .map(|c| {
+                        if c.is_ascii_alphanumeric() || " -_".contains(c) {
+                            c
+                        } else {
+                            '_'
+                        }
+                    })
+                    .collect();
+                let file = dir.join(format!("cab{:02} {safe}.wav", i + 1));
+                std::fs::write(&file, dnafx::ir::to_wav(samples))?;
+                println!("{}", file.display());
             }
         }
         Some("ir") => {

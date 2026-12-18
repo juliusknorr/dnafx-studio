@@ -20,6 +20,9 @@ pub mod cmd {
     pub const GET_PRESET: u8 = 0xa1;
     pub const GET_CURRENT: u8 = 0xb0;
     pub const PAGE: u8 = 0xb4;
+    pub const GET_IR_BANK: u8 = 0xc0;
+    /// Reply to [`GET_IR_BANK`], one per chunk: index, data.
+    pub const IR_BANK_REPLY: u8 = 0x39;
     pub const GET_USER_SLOTS: u8 = 0xc1;
     pub const WRITE_PRESET: u8 = 0xc3;
 }

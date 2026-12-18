@@ -146,6 +146,46 @@ impl Pedal {
         Ok(())
     }
 
+    /// Name and samples of every custom IR CAB slot (1..=10), unused ones named "EMPTY".
+    pub fn read_ir_bank(&mut self) -> Result<Vec<(String, Vec<i32>)>> {
+        let decoded = self.request(
+            &Message::new(cmd::GET_IR_BANK, []),
+            Duration::from_millis(400),
+        )?;
+        let mut chunks: Vec<Option<Vec<u8>>> = vec![None; 23];
+        for d in decoded {
+            match d {
+                Decoded::Message(m) if m.cmd == cmd::IR_BANK_REPLY => {
+                    if let Some((&i, data)) = m.args.split_first()
+                        && let Some(c) = chunks.get_mut(i as usize)
+                    {
+                        *c = Some(data.to_vec());
+                    }
+                }
+                Decoded::BadCrc(m) if m.cmd == cmd::IR_BANK_REPLY => {
+                    return Err(Error::Protocol("IR bank reply failed its checksum".into()));
+                }
+                _ => {}
+            }
+        }
+        let names = chunks[21]
+            .as_deref()
+            .ok_or_else(|| Error::Protocol("IR bank names missing".into()))?;
+        (0..10)
+            .map(|i| {
+                let data = chunks[10 + i]
+                    .as_deref()
+                    .ok_or_else(|| Error::Protocol(format!("IR bank slot {} missing", i + 1)))?;
+                let name = names.chunks(crate::ir::NAME_LEN).nth(i).unwrap_or_default();
+                let name = String::from_utf8_lossy(name)
+                    .trim_end_matches('\0')
+                    .trim()
+                    .to_string();
+                Ok((name, crate::ir::from_planes(data)))
+            })
+            .collect()
+    }
+
     /// Clears custom IR CAB slot 1..=10.
     pub fn delete_ir(&mut self, slot: u8) -> Result<()> {
         let msg = crate::ir::delete(slot).map_err(|e| Error::Protocol(e.to_string()))?;

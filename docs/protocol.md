@@ -37,6 +37,17 @@ b5 03 mid[512]     bits 15..8
 b5 04 low[512]     bits 7..0
 ```
 
+CAB slot `n` (1-10) is name entry `10 + n`; entries 1-10 belong to the first ten chunks below (2048 bytes each), purpose unknown.
+
+`c0` reads the whole bank back as 23 `39` replies, each `index, data`:
+
+```text
+00-09  2048 bytes each   unknown, all zero on a stock pedal
+0a-13  1536 bytes each   CAB slot 1-10: high, mid and low planes as uploaded
+14-15  10 × name[16]     name entries 1-10, 11-20
+16     6 bytes           unknown
+```
+
 ## Commands and events
 
 Effect: **Read** only answers, **Live** changes the working state, **Write** stores to flash, **Forbidden** erases data, restarts the pedal or starts an update; the library refuses to send those. Status: **Verified** used here on a Core, **Known** purpose known but unused or unchecked, **Guess** accepted by the pedal, purpose a guess.

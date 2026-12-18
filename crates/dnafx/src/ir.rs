@@ -11,6 +11,8 @@
 //! ```
 //!
 //! Samples are sent as they are, without normalizing: a 16-bit WAV arrives as `sample << 8`.
+//!
+//! Reading the bank (command 0xc0) returns the same three planes per slot, see [`from_planes`].
 
 use crate::frame::Message;
 use std::ops::RangeInclusive;
@@ -147,6 +149,45 @@ pub fn upload(slot: u8, name: &str, samples: &[i32]) -> Result<Vec<Message>, Err
     ])
 }
 
+/// Samples from the high, mid and low planes the pedal stores (3 × 512 bytes).
+pub fn from_planes(data: &[u8]) -> Vec<i32> {
+    let (hi, rest) = data.split_at(LEN.min(data.len()));
+    let (mid, lo) = rest.split_at(LEN.min(rest.len()));
+    (0..hi.len())
+        .map(|i| {
+            let b = [
+                hi[i],
+                mid.get(i).copied().unwrap_or(0),
+                lo.get(i).copied().unwrap_or(0),
+                0,
+            ];
+            i32::from_be_bytes(b) >> 8
+        })
+        .collect()
+}
+
+/// A mono 24-bit 44.1 kHz WAV file.
+pub fn to_wav(samples: &[i32]) -> Vec<u8> {
+    let data = samples.len() as u32 * 3;
+    let mut w = Vec::with_capacity(44 + data as usize);
+    w.extend(b"RIFF");
+    w.extend((36 + data).to_le_bytes());
+    w.extend(b"WAVEfmt ");
+    w.extend(16u32.to_le_bytes());
+    w.extend(1u16.to_le_bytes());
+    w.extend(1u16.to_le_bytes());
+    w.extend(RATE.to_le_bytes());
+    w.extend((RATE * 3).to_le_bytes());
+    w.extend(3u16.to_le_bytes());
+    w.extend(24u16.to_le_bytes());
+    w.extend(b"data");
+    w.extend(data.to_le_bytes());
+    for s in samples {
+        w.extend(&s.to_le_bytes()[..3]);
+    }
+    w
+}
+
 /// Clears custom IR `slot` (1..=10).
 pub fn delete(slot: u8) -> Result<Message, Error> {
     Ok(Message::new(CMD, [0, slot_index(slot)?, 0, 0]))
@@ -166,6 +207,18 @@ mod tests {
                 Message::new(b[0], &b[1..])
             })
             .collect()
+    }
+
+    #[test]
+    fn planes_and_wav_round_trip() {
+        let samples = from_wav(include_bytes!("../tests/data/test-ir.wav")).unwrap();
+        let planes: Vec<u8> = upload(1, "x", &samples).unwrap()[2..]
+            .iter()
+            .flat_map(|m| m.args[1..].to_vec())
+            .collect();
+        assert_eq!(from_planes(&planes), samples);
+        assert!(samples.iter().any(|&s| s < 0));
+        assert_eq!(from_wav(&to_wav(&samples)).unwrap(), samples);
     }
 
     #[test]

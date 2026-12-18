@@ -32,13 +32,7 @@ cargo run -p dnafx-cli -- backup ~/dnafx-backup.json
 
 ## Protocol
 
-The pedal is a USB HID device (`0483:5703`) with 64-byte reports. Byte 0 of each report is the number of payload bytes that follow. The payload is a stream of frames:
-
-```text
-aa 55 | len: u16 LE | cmd | args... | crc: u16 BE
-```
-
-The checksum is CRC-16/GSM (poly `0x1021`, init `0`, xorout `0xffff`) over the length, command and args. Replies use the request's command with the top bit cleared (`0xa0` -> `0x20`). See [`frame.rs`](crates/dnafx/src/frame.rs), [`usb.rs`](crates/dnafx/src/usb.rs) and [`preset.rs`](crates/dnafx/src/preset.rs).
+USB transport, frame format, preset record, custom IR format and every command the pedal accepts, with what it does and how far it is verified: [docs/protocol.md](docs/protocol.md). The command table lives in [`protocol.rs`](crates/dnafx/src/protocol.rs); the library refuses to send commands that erase data, restart the pedal or start a firmware update.
 
 ## Prior art
 

@@ -10,8 +10,7 @@
 //! b5 04 low[512]     bits 7..0
 //! ```
 //!
-//! Captured from the official Core editor importing a known WAV; no normalizing or
-//! resampling happened there, a 16-bit WAV arrives as `sample << 8`.
+//! Samples are sent as they are, without normalizing: a 16-bit WAV arrives as `sample << 8`.
 
 use crate::frame::Message;
 use std::ops::RangeInclusive;
@@ -157,7 +156,7 @@ pub fn delete(slot: u8) -> Result<Message, Error> {
 mod tests {
     use super::*;
 
-    fn captured(text: &str) -> Vec<Message> {
+    fn reference(text: &str) -> Vec<Message> {
         text.lines()
             .map(|l| {
                 let b: Vec<u8> = l
@@ -170,13 +169,13 @@ mod tests {
     }
 
     #[test]
-    fn upload_matches_the_official_editor_byte_for_byte() {
+    fn upload_matches_reference_bytes() {
         let samples = from_wav(include_bytes!("../tests/data/test-ir.wav")).unwrap();
         let ours = upload(1, "dnafx-test-ir", &samples).unwrap();
-        assert_eq!(ours, captured(include_str!("../tests/data/ir-upload.hex")));
+        assert_eq!(ours, reference(include_str!("../tests/data/ir-upload.hex")));
         assert_eq!(
             vec![delete(1).unwrap()],
-            captured(include_str!("../tests/data/ir-delete.hex"))
+            reference(include_str!("../tests/data/ir-delete.hex"))
         );
     }
 

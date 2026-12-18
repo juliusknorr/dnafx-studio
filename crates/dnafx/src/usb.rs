@@ -66,6 +66,12 @@ impl Pedal {
     }
 
     pub fn send(&self, msg: &Message) -> Result<()> {
+        if crate::protocol::is_forbidden(msg.cmd) {
+            return Err(Error::Protocol(format!(
+                "command {:02x} erases data, restarts or updates the pedal; not sent",
+                msg.cmd
+            )));
+        }
         for r in msg.to_reports() {
             self.write_report(&r)?;
         }

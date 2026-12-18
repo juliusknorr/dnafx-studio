@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232822"/>
+      <stop offset="1" stop-color="#0a0d0a"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffb347" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ffb347" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="arc" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#ff5e3a"/>
+      <stop offset="1" stop-color="#ffc764"/>
+    </linearGradient>
+    <radialGradient id="cap" cx="0.4" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#4a5048"/>
+      <stop offset="0.6" stop-color="#1e221d"/>
+      <stop offset="1" stop-color="#121511"/>
+    </radialGradient>
+    <filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <feGaussianBlur stdDeviation="18" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.45"/>
+    </filter>
+    <clipPath id="squircle"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+  </defs>
+  <g filter="url(#shadow)">
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  </g>
+  <g clip-path="url(#squircle)">
+    <circle cx="512" cy="512" r="420" fill="url(#halo)"/>
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="4"/>
+  </g>
+  <path d="M321.1 702.9 A270 270 0 1 1 702.9 702.9" fill="none" stroke="#2c312b" stroke-width="46" stroke-linecap="round"/>
+  <path d="M321.1 702.9 A270 270 0 1 1 730.4 353.3" fill="none" stroke="url(#arc)" stroke-width="46" stroke-linecap="round" filter="url(#glow)"/>
+  <circle cx="512" cy="512" r="196" fill="url(#cap)" stroke="#000" stroke-opacity="0.5" stroke-width="6"/>
+  <circle cx="512" cy="512" r="196" fill="none" stroke="#fff" stroke-opacity="0.07" stroke-width="3"/>
+  <line x1="589" y1="456" x2="660" y2="404.5" stroke="#ffc764" stroke-width="30" stroke-linecap="round" filter="url(#glow)"/>
+  <path d="M372.0 822.0 L374.3 821.9 L376.7 821.5 L379.0 820.9 L381.3 820.1 L383.7 819.0 L386.0 817.9 L388.3 816.6 L390.7 815.4 L393.0 814.4 L395.3 813.6 L397.7 813.2 L400.0 813.2 L402.3 813.8 L404.7 814.9 L407.0 816.6 L409.3 818.8 L411.7 821.6 L414.0 824.7 L416.3 828.0 L418.7 831.5 L421.0 834.9 L423.3 838.0 L425.7 840.7 L428.0 842.8 L430.3 844.2 L432.7 844.8 L435.0 844.6 L437.3 843.5 L439.7 841.5 L442.0 838.8 L444.3 835.4 L446.7 831.6 L449.0 827.5 L451.3 823.2 L453.7 819.0 L456.0 815.1 L458.3 811.6 L460.7 808.7 L463.0 806.4 L465.3 804.9 L467.7 804.1 L470.0 804.0 L472.3 804.6 L474.7 805.8 L477.0 807.5 L479.3 809.6 L481.7 811.8 L484.0 814.2 L486.3 816.7 L488.7 819.0 L491.0 821.1 L493.3 823.1 L495.7 824.7 L498.0 826.2 L500.3 827.3 L502.7 828.2 L505.0 828.8 L507.3 829.3 L509.7 829.5 L512.0 829.6 L514.3 829.5 L516.7 829.3 L519.0 828.8 L521.3 828.2 L523.7 827.3 L526.0 826.2 L528.3 824.7 L530.7 823.1 L533.0 821.1 L535.3 819.0 L537.7 816.7 L540.0 814.2 L542.3 811.8 L544.7 809.6 L547.0 807.5 L549.3 805.8 L551.7 804.6 L554.0 804.0 L556.3 804.1 L558.7 804.9 L561.0 806.4 L563.3 808.7 L565.7 811.6 L568.0 815.1 L570.3 819.0 L572.7 823.2 L575.0 827.5 L577.3 831.6 L579.7 835.4 L582.0 838.8 L584.3 841.5 L586.7 843.5 L589.0 844.6 L591.3 844.8 L593.7 844.2 L596.0 842.8 L598.3 840.7 L600.7 838.0 L603.0 834.9 L605.3 831.5 L607.7 828.0 L610.0 824.7 L612.3 821.6 L614.7 818.8 L617.0 816.6 L619.3 814.9 L621.7 813.8 L624.0 813.2 L626.3 813.2 L628.7 813.6 L631.0 814.4 L633.3 815.4 L635.7 816.6 L638.0 817.9 L640.3 819.0 L642.7 820.1 L645.0 820.9 L647.3 821.5 L649.7 821.9 L652.0 822.0" fill="none" stroke="#ffb347" stroke-opacity="0.75" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)"/>
+</svg>

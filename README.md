@@ -65,6 +65,8 @@ cargo run -p dnafx-studio -- backup.json       # offline, from a `dnafx backup` 
 cargo run -p dnafx-studio -- --monitor         # start with the USB audio monitor on
 ```
 
+macOS app with icon: `crates/dnafx-studio/macos/bundle.sh` builds `target/release/dnafx studio.app` (needs `rsvg-convert` from librsvg); drag it to Applications.
+
 Keys: ⌘Z / ⇧⌘Z undo and redo live edits, ↑ ↓ step through presets, ← → (or a page-turner foot switch sending PageUp/PageDown) step through the setlist. Changed knobs and blocks are highlighted against what the pedal has stored. The setlist lives in `~/Library/Application Support/dnafx-studio/setlist.json`.
 
 Monitor: connect the pedal's OTG USB port too (it shows up as a USB audio device, 44.1 kHz stereo) and turn on Monitor at the bottom of the window. The pedal's processed sound plays on the Mac's current output, with a gain control and an L/R peak meter of the pedal's level. Set the OTG level on the pedal above 0, or the stream is silent. The Visuals switch makes the window react to the sound: an oscilloscope in the display, a spectrum strip under the chain, blocks that glow with their part of the spectrum, a drifting background tint and a flash on hard hits. Bluetooth outputs add noticeable latency; macOS may ask for microphone access the first time.

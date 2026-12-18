@@ -1356,7 +1356,7 @@ impl Studio {
                         .child(label),
                 )
         };
-        let cable = || div().w_3().h(px(2.)).bg(theme.border);
+        let cable = || div().w_2().flex_none().h(px(2.)).bg(theme.border);
         let mut row = h_flex().items_center().child(jack("IN")).child(cable());
         for (i, b) in preset.blocks.iter().enumerate() {
             let (def, effect) = b.def(i);
@@ -1371,7 +1371,8 @@ impl Studio {
                     v_flex()
                         .id(("block", i))
                         .flex_1()
-                        .min_w(px(78.))
+                        .flex_basis(px(0.))
+                        .min_w(px(58.))
                         .h(px(104.))
                         .p_2()
                         .gap_1()
@@ -1421,8 +1422,9 @@ impl Studio {
                                 .text_xs()
                                 .font_weight(FontWeight::BOLD)
                                 .text_color(theme.muted_foreground)
-                                .child(def.name.clone())
-                                .when(changed, |d| d.text_color(rgb(LCD_TEXT)).child(" •")),
+                                .truncate()
+                                .when(changed, |d| d.text_color(rgb(LCD_TEXT)))
+                                .child(def.name.clone()),
                         )
                         .child(
                             div()

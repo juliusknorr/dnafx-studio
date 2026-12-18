@@ -8,6 +8,7 @@ mod monitor;
 mod pedal;
 mod prefs;
 mod setlist;
+mod shortcuts;
 mod tuner;
 mod viz;
 
@@ -71,7 +72,7 @@ actions!(
         NextInSetlist,
         PrevInSetlist,
         ToggleTuner,
-        CloseTuner
+        CloseOverlay
     ]
 );
 
@@ -228,6 +229,8 @@ struct Studio {
     /// Displayed peak per channel in dBFS, with decay.
     meter: [f32; 2],
     tuner: Option<TunerView>,
+    shortcuts_open: bool,
+    quitting: bool,
     /// Custom CAB IRs (name, samples) per slot; None until the IRs tab is first opened.
     irs: Option<Vec<(String, Vec<i32>)>>,
     /// A pedal job (IR read, upload, delete) is running.
@@ -359,6 +362,8 @@ impl Studio {
             appearance: prefs::Appearance::load(),
             meter: [-60.; 2],
             tuner: None,
+            shortcuts_open: false,
+            quitting: false,
             irs: None,
             ir_busy: false,
             ir_tries: Vec::new(),
@@ -484,6 +489,105 @@ impl Studio {
         } else {
             self.open_tuner(false, cx);
         }
+    }
+
+    /// Quits; with the Mac amp on, first turns the pedal's AMP and CAB back on.
+    fn quit(&mut self, cx: &mut Context<Self>) {
+        if self.quitting {
+            return;
+        }
+        if !self.rig.is_on() {
+            cx.quit();
+            return;
+        }
+        self.quitting = true;
+        self.set_mac_amp(false, cx);
+        // Time for the session thread to send the blocks before the process ends.
+        cx.spawn(async move |_, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(300))
+                .await;
+            cx.update(|cx| cx.quit());
+        })
+        .detach();
+    }
+
+    fn render_shortcuts(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let muted = cx.theme().muted_foreground;
+        let list = shortcuts::all();
+        let group = |name: &'static str| {
+            v_flex()
+                .gap_1()
+                .min_w(px(220.))
+                .child(
+                    div()
+                        .text_xs()
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(muted)
+                        .child(name.to_uppercase()),
+                )
+                .children(list.iter().filter(|s| s.menu == name).map(|s| {
+                    h_flex()
+                        .gap_4()
+                        .justify_between()
+                        .text_sm()
+                        .child(s.label.clone())
+                        .child(
+                            div()
+                                .font_family("Menlo")
+                                .text_color(rgb(LCD_TEXT))
+                                .child(shortcuts::glyphs(s.keys)),
+                        )
+                }))
+        };
+        v_flex()
+            .id("shortcuts")
+            .occlude()
+            .p_6()
+            .gap_4()
+            .rounded_xl()
+            .bg(cx.theme().popover)
+            .text_color(cx.theme().popover_foreground)
+            .border_1()
+            .border_color(cx.theme().border)
+            .child(
+                h_flex()
+                    .child(
+                        div()
+                            .flex_1()
+                            .font_weight(FontWeight::BOLD)
+                            .child("Keyboard shortcuts"),
+                    )
+                    .child(
+                        Button::new("shortcuts-close")
+                            .xsmall()
+                            .ghost()
+                            .icon(icon("icons/x.svg"))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.shortcuts_open = false;
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .child(
+                h_flex()
+                    .gap_8()
+                    .items_start()
+                    .child(
+                        v_flex()
+                            .gap_4()
+                            .child(group("File"))
+                            .child(group("Edit"))
+                            .child(group("View")),
+                    )
+                    .child(group("Pedal")),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(muted)
+                    .child("Arrows and 1-9 work while no text field has focus. Esc closes this."),
+            )
     }
 
     fn close_tuner(&mut self, cx: &mut Context<Self>) {
@@ -3349,7 +3453,46 @@ impl Render for Studio {
             .on_action(cx.listener(|this, _: &NextInSetlist, _, cx| this.step_setlist(1, cx)))
             .on_action(cx.listener(|this, _: &PrevInSetlist, _, cx| this.step_setlist(-1, cx)))
             .on_action(cx.listener(|this, _: &ToggleTuner, _, cx| this.toggle_tuner(cx)))
-            .on_action(cx.listener(|this, _: &CloseTuner, _, cx| this.close_tuner(cx)))
+            .on_action(cx.listener(|this, _: &CloseOverlay, _, cx| {
+                this.shortcuts_open = false;
+                this.close_tuner(cx);
+            }))
+            .on_action(
+                cx.listener(|this, _: &shortcuts::ShowPedal, _, cx| this.show_tab(Tab::Pedal, cx)),
+            )
+            .on_action(cx.listener(|this, _: &shortcuts::ShowLibrary, _, cx| {
+                this.show_tab(Tab::Library, cx)
+            }))
+            .on_action(
+                cx.listener(|this, _: &shortcuts::ShowIrs, _, cx| this.show_tab(Tab::Irs, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &shortcuts::ShowAmp, _, cx| this.show_tab(Tab::Amp, cx)),
+            )
+            .on_action(cx.listener(|this, _: &shortcuts::FocusSearch, window, cx| {
+                this.show_tab(Tab::Pedal, cx);
+                this.search.update(cx, |s, cx| s.focus(window, cx));
+            }))
+            .on_action(cx.listener(|this, _: &shortcuts::Save, _, cx| this.save(cx)))
+            .on_action(cx.listener(|this, _: &shortcuts::ImportPreset, _, cx| this.import_phb(cx)))
+            .on_action(cx.listener(|this, _: &shortcuts::ExportPreset, _, cx| this.export_phb(cx)))
+            .on_action(
+                cx.listener(|this, _: &shortcuts::ToggleMonitor, _, cx| this.toggle_monitor(cx)),
+            )
+            .on_action(cx.listener(|this, _: &shortcuts::ToggleMacAmp, _, cx| {
+                this.set_mac_amp(!this.rig.is_on(), cx)
+            }))
+            .on_action(cx.listener(|this, _: &shortcuts::ToggleShortcuts, _, cx| {
+                this.shortcuts_open = !this.shortcuts_open;
+                cx.notify();
+            }))
+            .on_action(cx.listener(|this, a: &shortcuts::ToggleBlock, window, cx| {
+                if shortcuts::yield_to_text(&[&this.search, &this.name], window, cx) {
+                    return;
+                }
+                this.edit_block_at(a.0, None, cx, |b| b.on = !b.on);
+            }))
+            .on_action(cx.listener(|this, _: &shortcuts::Quit, _, cx| this.quit(cx)))
             .relative()
             .size_full()
             .bg(theme.background)
@@ -3377,6 +3520,20 @@ impl Render for Studio {
                         .child(self.render_tuner(t, cx)),
                 )
             })
+            .when(self.shortcuts_open, |d| {
+                d.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .bg(hsla(0., 0., 0., 0.6))
+                        .child(self.render_shortcuts(cx)),
+                )
+            })
     }
 }
 
@@ -3384,20 +3541,9 @@ fn main() {
     gpui_kit::application().with_assets(Assets).run(move |cx| {
         gpui_kit::init(cx);
         Theme::change(ThemeMode::Dark, None, cx);
-        let ctx = Some("Studio");
-        cx.bind_keys([
-            KeyBinding::new("cmd-z", Undo, ctx),
-            KeyBinding::new("cmd-shift-z", Redo, ctx),
-            KeyBinding::new("down", NextPreset, ctx),
-            KeyBinding::new("up", PrevPreset, ctx),
-            // Page turner foot switches send PageDown/PageUp.
-            KeyBinding::new("right", NextInSetlist, ctx),
-            KeyBinding::new("pagedown", NextInSetlist, ctx),
-            KeyBinding::new("left", PrevInSetlist, ctx),
-            KeyBinding::new("pageup", PrevInSetlist, ctx),
-            KeyBinding::new("cmd-t", ToggleTuner, ctx),
-            KeyBinding::new("escape", CloseTuner, ctx),
-        ]);
+        shortcuts::bind(cx);
+        cx.set_menus(shortcuts::menus());
+        cx.on_action(|_: &shortcuts::Quit, cx| cx.quit());
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::centered(None, size(px(1240.), px(820.)), cx)),
             window_min_size: Some(size(px(760.), px(520.))),

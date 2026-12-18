@@ -526,7 +526,16 @@ pub enum Event {
     Current(Preset),
     Preset(Preset),
     WriteOk,
+    /// The pedal's screen changed, see [`screen`].
+    Screen(u8),
     Other(Message),
+}
+
+/// Pedal screens reported with [`Event::Screen`].
+pub mod screen {
+    pub const PRESET: u8 = 0x05;
+    pub const TUNER: u8 = 0x12;
+    pub const IR_TRANSFER: u8 = 0x19;
 }
 
 fn block_from_words(index: usize, data: &[u8]) -> Option<Block> {
@@ -571,6 +580,7 @@ impl Event {
                 Err(_) => Event::Other(m),
             },
             0x43 => Event::WriteOk,
+            0x34 if !m.args.is_empty() => Event::Screen(m.args[0]),
             _ => Event::Other(m),
         }
     }
@@ -656,6 +666,10 @@ mod tests {
         assert_eq!(
             Event::parse(Message::new(0x16, [7])),
             Event::PresetSelected(7)
+        );
+        assert_eq!(
+            Event::parse(Message::new(0x34, [screen::TUNER, 0])),
+            Event::Screen(screen::TUNER)
         );
     }
 }

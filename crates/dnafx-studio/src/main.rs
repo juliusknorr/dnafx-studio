@@ -3,11 +3,12 @@ mod knob;
 mod library;
 mod monitor;
 mod setlist;
+mod tuner;
 mod viz;
 
 use dnafx::catalog::{ParamDef, catalog};
 use dnafx::preset::{Block, Preset};
-use dnafx::protocol::{self, Event, USER_SLOTS};
+use dnafx::protocol::{self, Event, USER_SLOTS, screen};
 use dnafx::usb::{Session, SessionEvent};
 use futures::StreamExt;
 use gpui_kit::base::input::{InputEvent, InputState};
@@ -48,6 +49,7 @@ gpui_kit::assets::icon_assets!(
         RotateCcw,
         ListPlus,
         ListMinus,
+        Gauge,
         X
     ]
 );
@@ -60,7 +62,9 @@ actions!(
         NextPreset,
         PrevPreset,
         NextInSetlist,
-        PrevInSetlist
+        PrevInSetlist,
+        ToggleTuner,
+        CloseTuner
     ]
 );
 
@@ -203,6 +207,19 @@ struct Studio {
     library: Option<Vec<library::Item>>,
     /// Displayed peak per channel in dBFS, with decay.
     meter: [f32; 2],
+    tuner: Option<TunerView>,
+    /// Tuner reference pitch in Hz.
+    a4: f32,
+    /// Index into [`tuner::TUNINGS`].
+    tuning: usize,
+}
+
+/// The open tuner: smoothed pitch and what to undo on close.
+struct TunerView {
+    hz: Option<f32>,
+    misses: u32,
+    started_monitor: bool,
+    from_pedal: bool,
 }
 
 impl Studio {
@@ -273,6 +290,9 @@ impl Studio {
             library_dir: library::dir(),
             library: None,
             meter: [-60.; 2],
+            tuner: None,
+            a4: 440.,
+            tuning: 0,
         };
         match backup {
             Some(path) => this.load_backup(&path),
@@ -309,9 +329,13 @@ impl Studio {
                     for (shown, peak) in this.meter.iter_mut().zip(m.shared.take_peaks()) {
                         *shown = monitor::to_db(peak).max(*shown - 1.5);
                     }
+                    let scope = m.shared.scope();
+                    if let Some(t) = this.tuner.as_mut() {
+                        t.listen(tuner::pitch(&scope, m.rate));
+                    }
                     if this.visuals {
                         let peak = this.meter[0].max(this.meter[1]);
-                        this.viz.update(m.shared.scope(), m.rate, peak);
+                        this.viz.update(scope, m.rate, peak);
                     }
                     cx.notify();
                     true
@@ -322,6 +346,191 @@ impl Studio {
             }
         }));
         cx.notify();
+    }
+
+    /// Opens the tuner, starting the monitor if needed and muting it while tuning.
+    fn open_tuner(&mut self, from_pedal: bool, cx: &mut Context<Self>) {
+        if self.tuner.is_some() {
+            return;
+        }
+        let started_monitor = self.monitor.is_none();
+        if started_monitor {
+            self.toggle_monitor(cx);
+        }
+        let Some(m) = &self.monitor else { return };
+        m.shared.set_gain_db(f32::NEG_INFINITY);
+        self.tuner = Some(TunerView {
+            hz: None,
+            misses: 0,
+            started_monitor,
+            from_pedal,
+        });
+        cx.notify();
+    }
+
+    fn toggle_tuner(&mut self, cx: &mut Context<Self>) {
+        if self.tuner.is_some() {
+            self.close_tuner(cx);
+        } else {
+            self.open_tuner(false, cx);
+        }
+    }
+
+    fn close_tuner(&mut self, cx: &mut Context<Self>) {
+        let Some(t) = self.tuner.take() else { return };
+        if t.started_monitor {
+            if self.monitor.is_some() {
+                self.toggle_monitor(cx);
+            }
+        } else if let Some(m) = &self.monitor {
+            m.shared.set_gain_db(self.monitor_gain);
+        }
+        cx.notify();
+    }
+
+    fn render_tuner(&self, t: &TunerView, cx: &mut Context<Self>) -> impl IntoElement {
+        let muted = cx.theme().muted_foreground;
+        let tuning = &tuner::TUNINGS[self.tuning];
+        let reading = t.hz.map(|hz| {
+            let (note, cents) = tuner::nearest(hz, self.a4);
+            (hz, note, cents, tuner::nearest_string(hz, self.a4, tuning))
+        });
+        let cents = reading.map_or(0., |r| r.2);
+        let color = match cents.abs() {
+            c if c < 3. => rgb(0x3fb950),
+            c if c < 15. => rgb(LCD_TEXT),
+            _ => rgb(0xe5484d),
+        };
+        const NEEDLE: f32 = 360.;
+        let needle = div()
+            .relative()
+            .w(px(NEEDLE))
+            .h(px(40.))
+            .children((0..=10).map(|i| {
+                let center = i == 5;
+                div()
+                    .absolute()
+                    .left(px(i as f32 * NEEDLE / 10. - 1.))
+                    .top(px(if center { 0. } else { 12. }))
+                    .w(px(2.))
+                    .h(px(if center { 40. } else { 16. }))
+                    .bg(muted.opacity(if center { 0.9 } else { 0.4 }))
+            }))
+            .when(reading.is_some(), |d| {
+                d.child(
+                    div()
+                        .absolute()
+                        .left(px((cents + 50.) / 100. * NEEDLE - 3.))
+                        .w(px(6.))
+                        .h(px(40.))
+                        .rounded_sm()
+                        .bg(color),
+                )
+            });
+        let detail = match reading {
+            Some((hz, _, _, (string, off))) => format!(
+                "{hz:.1} Hz · string {} ({}) {off:+.0}¢",
+                6 - string,
+                tuner::name(tuning.strings[string])
+            ),
+            None => "Play a string".into(),
+        };
+        v_flex()
+            .id("tuner")
+            .occlude()
+            .w(px(440.))
+            .p_6()
+            .gap_4()
+            .items_center()
+            .rounded_xl()
+            .bg(rgb(LCD_BG))
+            .text_color(rgb(LCD_TEXT))
+            .child(
+                h_flex()
+                    .w_full()
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_sm()
+                            .font_weight(FontWeight::BOLD)
+                            .child("Tuner"),
+                    )
+                    .child(
+                        Button::new("tuner-close")
+                            .xsmall()
+                            .ghost()
+                            .icon(icon("icons/x.svg"))
+                            .on_click(cx.listener(|this, _, _, cx| this.close_tuner(cx))),
+                    ),
+            )
+            .child(
+                h_flex()
+                    .gap_3()
+                    .items_center()
+                    .child(div().size_3().rounded_full().bg(
+                        if reading.is_some() && cents.abs() < 3. {
+                            rgb(0x3fb950)
+                        } else {
+                            rgb(0x2a3328)
+                        },
+                    ))
+                    .child(
+                        div()
+                            .text_size(px(88.))
+                            .font_weight(FontWeight::BOLD)
+                            .child(reading.map_or("–".into(), |r| tuner::name(r.1))),
+                    ),
+            )
+            .child(div().text_color(color).child(match reading {
+                Some(_) if cents.abs() < 3. => "in tune".to_string(),
+                Some(_) => format!("{cents:+.0} cents"),
+                None => " ".into(),
+            }))
+            .child(needle)
+            .child(div().text_sm().text_color(muted).child(detail))
+            .child(h_flex().flex_wrap().justify_center().gap_1().children(
+                tuner::TUNINGS.iter().enumerate().map(|(i, t)| {
+                    Button::new(("tuning", i))
+                        .xsmall()
+                        .label(t.name)
+                        .when(i == self.tuning, |b| b.primary())
+                        .when(i != self.tuning, |b| b.ghost())
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.tuning = i;
+                            cx.notify();
+                        }))
+                }),
+            ))
+            .child(
+                h_flex()
+                    .gap_2()
+                    .items_center()
+                    .child(
+                        Button::new("a4-down")
+                            .xsmall()
+                            .label("−")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.a4 = (this.a4 - 1.).max(430.);
+                                cx.notify();
+                            })),
+                    )
+                    .child(div().text_sm().child(format!("A4 = {:.0} Hz", self.a4)))
+                    .child(
+                        Button::new("a4-up")
+                            .xsmall()
+                            .label("+")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.a4 = (this.a4 + 1.).min(450.);
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(muted)
+                    .child("Monitor muted while tuning · Esc closes"),
+            )
     }
 
     /// Visuals to draw, when they are on and there is audio.
@@ -401,6 +610,15 @@ impl Studio {
                             .child(meter_bar(None, self.meter[1], 64.)),
                     )
                 })
+                .child(
+                    Button::new("tuner")
+                        .small()
+                        .ghost()
+                        .selected(self.tuner.is_some())
+                        .icon(icon("icons/gauge.svg"))
+                        .tooltip("Tuner (⌘T), uses the pedal's USB audio")
+                        .on_click(cx.listener(|this, _, _, cx| this.toggle_tuner(cx))),
+                )
                 .child(
                     Button::new("visuals")
                         .small()
@@ -690,6 +908,14 @@ impl Studio {
                         self.select_preset(i, cx);
                     }
                 }
+            }
+            SessionEvent::Pedal(Event::Screen(s)) => {
+                if s == screen::TUNER {
+                    self.open_tuner(true, cx);
+                } else if self.tuner.as_ref().is_some_and(|t| t.from_pedal) {
+                    self.close_tuner(cx);
+                }
+                return;
             }
             SessionEvent::Pedal(_) => return,
         }
@@ -1900,6 +2126,9 @@ impl Render for Studio {
             .on_action(cx.listener(|this, _: &PrevPreset, _, cx| this.step_preset(-1, cx)))
             .on_action(cx.listener(|this, _: &NextInSetlist, _, cx| this.step_setlist(1, cx)))
             .on_action(cx.listener(|this, _: &PrevInSetlist, _, cx| this.step_setlist(-1, cx)))
+            .on_action(cx.listener(|this, _: &ToggleTuner, _, cx| this.toggle_tuner(cx)))
+            .on_action(cx.listener(|this, _: &CloseTuner, _, cx| this.close_tuner(cx)))
+            .relative()
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
@@ -1912,6 +2141,20 @@ impl Render for Studio {
                     .child(main)
                     .when(self.advanced, |d| d.child(self.render_advanced(cx))),
             )
+            .when_some(self.tuner.as_ref(), |d, t| {
+                d.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .bg(hsla(0., 0., 0., 0.6))
+                        .child(self.render_tuner(t, cx)),
+                )
+            })
     }
 }
 
@@ -1930,6 +2173,8 @@ fn main() {
             KeyBinding::new("pagedown", NextInSetlist, ctx),
             KeyBinding::new("left", PrevInSetlist, ctx),
             KeyBinding::new("pageup", PrevInSetlist, ctx),
+            KeyBinding::new("cmd-t", ToggleTuner, ctx),
+            KeyBinding::new("escape", CloseTuner, ctx),
         ]);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::centered(None, size(px(1240.), px(820.)), cx)),
@@ -1955,4 +2200,26 @@ fn main() {
         })
         .detach_and_log_err(cx);
     });
+}
+
+impl TunerView {
+    /// Takes one pitch reading: smooths small changes, holds the last note through short gaps.
+    fn listen(&mut self, hz: Option<f32>) {
+        match (hz, self.hz) {
+            (Some(new), Some(old)) if (1200. * (new / old).log2()).abs() < 50. => {
+                self.hz = Some(old * 0.7 + new * 0.3);
+                self.misses = 0;
+            }
+            (Some(new), _) => {
+                self.hz = Some(new);
+                self.misses = 0;
+            }
+            (None, _) => {
+                self.misses += 1;
+                if self.misses > 15 {
+                    self.hz = None;
+                }
+            }
+        }
+    }
 }

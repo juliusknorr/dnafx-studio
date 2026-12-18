@@ -12,11 +12,11 @@ Not affiliated with or endorsed by the pedal's manufacturer or vendor. Use at yo
 | Backup (raw) and export (official `.phb`) | works |
 | Show preset blocks with named parameters | works |
 | Switch active preset | works |
-| Desktop app: preset search, signal chain, effect picker, rotary knobs, rename, Save to any user slot, .phb import/export, offline backups, USB audio monitor with level meter, undo/redo with a diff against the stored preset, setlist, audio-reactive visuals, .phb library with a changes list | works |
+| Desktop app: preset search, signal chain, effect picker, rotary knobs, rename, Save to any user slot, .phb import/export, offline backups, USB audio monitor with level meter, undo/redo with a diff against the stored preset, setlist, audio-reactive visuals, .phb library with a changes list, tuner on the USB audio | works |
 | Live block edits (verified on a Core), pedal knob changes shown in the app | works / testing |
 | Save to user presets (P151-P200, factory slots refused) | implemented, testing |
 | Custom IR upload | not yet |
-| Tuner, looper | not possible over USB |
+| Looper | not possible over USB |
 
 ## Crates
 
@@ -66,6 +66,8 @@ Library: the sidebar's Library tab lists every .phb file in a folder (default `~
 Keys: ⌘Z / ⇧⌘Z undo and redo live edits, ↑ ↓ step through presets, ← → (or a page-turner foot switch sending PageUp/PageDown) step through the setlist. Changed knobs and blocks are highlighted against what the pedal has stored. The setlist lives in `~/Library/Application Support/dnafx-studio/setlist.json`.
 
 Monitor: connect the pedal's OTG USB port too (it shows up as a USB audio device, 44.1 kHz stereo) and turn on Monitor at the bottom of the window. The pedal's processed sound plays on the Mac's current output, with a gain control and an L/R peak meter of the pedal's level. Set the OTG level on the pedal above 0, or the stream is silent. The Visuals switch makes the window react to the sound: an oscilloscope in the display, a spectrum strip under the chain, blocks that glow with their part of the spectrum, a drifting background tint and a flash on hard hits. Bluetooth outputs add noticeable latency; macOS may ask for microphone access the first time.
+
+Tuner: the gauge button or ⌘T opens a tuner on the same USB audio, with the nearest string for five tunings and an adjustable A4. It mutes the Mac output while open, and opens and closes by itself when the pedal's own tuner turns on and off.
 
 ## Capturing the official editor's traffic
 
